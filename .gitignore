@@ -37,3 +37,5 @@ tauri-app/dist/
 tauri-app/src-tauri/target/
 tauri-app/src-tauri/gen/
 tauri-app/src-tauri/resources/sidecar/
+
+tauri-app/.pyinstaller-work/

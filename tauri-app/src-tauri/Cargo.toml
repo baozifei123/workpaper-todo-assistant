@@ -1,0 +1,20 @@
+[package]
+name = "workpaper-todo-desktop"
+version = "0.4.0"
+description = "底稿未完成助手（Tauri v2 现代桌面版）"
+authors = ["WorkpaperTodo"]
+edition = "2021"
+
+[lib]
+name = "workpaper_todo_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
