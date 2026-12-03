@@ -2,19 +2,25 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import {
+  AlertTriangle,
   Archive,
   CheckCircle2,
   Clock,
   Crosshair,
   Download,
   ExternalLink,
+  FileSpreadsheet,
   FolderOpen,
   History,
+  Link2,
   PlusCircle,
   RefreshCw,
+  RotateCcw,
   Search,
+  Settings,
   Shield,
   Trash2,
+  X,
 } from 'lucide-react';
 
 interface EngineInfo {
@@ -73,6 +79,8 @@ export const App: React.FC = () => {
   const [apiBase, setApiBase] = useState<string>('');
   const [bootError, setBootError] = useState<string | null>(null);
   const [dataDir, setDataDir] = useState<string>('');
+  const [defaultDataDir, setDefaultDataDir] = useState<string>('');
+  const [dbSizeBytes, setDbSizeBytes] = useState<number>(0);
 
   const [items, setItems] = useState<TodoItem[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -89,17 +97,50 @@ export const App: React.FC = () => {
   const [events, setEvents] = useState<ItemEvent[]>([]);
   const [captureProject, setCaptureProject] = useState<string>('');
   const [toast, setToast] = useState<string>('');
+  const [undoBar, setUndoBar] = useState<{
+    itemId: number;
+    fileName: string;
+    locationText: string;
+    secondsLeft: number;
+  } | null>(null);
   const [mismatchDialog, setMismatchDialog] = useState<{
     itemId: number;
     expected: string;
     actual: string;
     message: string;
   } | null>(null);
+  const [missingFileDialog, setMissingFileDialog] = useState<{
+    itemId: number;
+    fileName: string;
+    filePath: string;
+    detail: string;
+  } | null>(null);
+  const [dataDirModalOpen, setDataDirModalOpen] = useState<boolean>(false);
+  const [dataDirBusy, setDataDirBusy] = useState<boolean>(false);
+  const [dataDirResult, setDataDirResult] = useState<{
+    message: string;
+    restartRequired: boolean;
+    error?: boolean;
+  } | null>(null);
+  const [practiceBusy, setPracticeBusy] = useState<boolean>(false);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast(prev => (prev === msg ? '' : prev)), 3500);
   }, []);
+
+  // 5-second countdown for post-capture Undo bar
+  useEffect(() => {
+    if (!undoBar) return;
+    if (undoBar.secondsLeft <= 0) {
+      setUndoBar(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setUndoBar(prev => (prev ? { ...prev, secondsLeft: prev.secondsLeft - 1 } : null));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [undoBar]);
 
   // Boot sidecar connection
   useEffect(() => {
@@ -116,6 +157,8 @@ export const App: React.FC = () => {
         if (sumRes.ok) {
           const sum = await sumRes.json();
           setDataDir(sum.data_dir || '');
+          setDefaultDataDir(sum.default_data_dir || '');
+          setDbSizeBytes(typeof sum.db_size_bytes === 'number' ? sum.db_size_bytes : 0);
           setCaptureProject(sum.last_project || '');
         }
       } catch (e) {
@@ -180,7 +223,12 @@ export const App: React.FC = () => {
           showToast(`已存在重复事项 #${data.existing.id}（${data.existing.location_text}），已为您定位到清单`);
         } else if (data.item) {
           setSelectedId(data.item.id);
-          showToast(`已登记：${data.item.file_name} · ${data.item.location_text}`);
+          setUndoBar({
+            itemId: data.item.id,
+            fileName: data.item.file_name || '',
+            locationText: data.item.location_text || '',
+            secondsLeft: 5,
+          });
         }
         void refresh();
       } catch (e) {
@@ -189,6 +237,24 @@ export const App: React.FC = () => {
     },
     [apiBase, captureProject, refresh, showToast],
   );
+
+  const handleUndoCapture = async () => {
+    if (!apiBase || !undoBar) return;
+    const targetId = undoBar.itemId;
+    setUndoBar(null);
+    try {
+      const res = await fetch(`${apiBase}/api/items/${targetId}`, { method: 'DELETE' });
+      if (res.ok) {
+        if (selectedId === targetId) setSelectedId(null);
+        showToast(`已撤销登记事项 #${targetId}`);
+        void refresh();
+      } else {
+        showToast('撤销登记失败');
+      }
+    } catch (e) {
+      showToast(`撤销登记异常：${String(e)}`);
+    }
+  };
 
   // Listen for global hotkey Ctrl+Alt+D from Tauri Rust layer
   useEffect(() => {
@@ -210,7 +276,18 @@ export const App: React.FC = () => {
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || '定位失败');
+        const detail = String(data.detail || '定位失败');
+        if (res.status === 404 && (detail.includes('底稿文件不存在') || detail.includes('已移动'))) {
+          const item = items.find(i => i.id === itemId);
+          setMissingFileDialog({
+            itemId,
+            fileName: item?.file_name || `事项 #${itemId}`,
+            filePath: item?.file_path || '',
+            detail,
+          });
+          return;
+        }
+        showToast(detail);
         return;
       }
       if (!data.ok && data.error_type === 'content_mismatch') {
@@ -226,6 +303,86 @@ export const App: React.FC = () => {
       showToast(data.opened_fresh ? '已打开原底稿并定位单元格' : '已切换并定位到目标单元格');
     } catch (e) {
       showToast(`定位异常：${String(e)}`);
+    }
+  };
+
+  const handleRelink = async (itemId: number, autoJump = false) => {
+    if (!apiBase) return;
+    try {
+      const picked = await invoke<string | null>('pick_open_excel');
+      if (!picked) return;
+      const res = await fetch(`${apiBase}/api/items/${itemId}/relink`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file_path: picked }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.detail || '重新关联失败');
+        return;
+      }
+      setMissingFileDialog(null);
+      await refresh();
+      showToast(
+        data.identity_matched
+          ? `已重新关联（文件指纹一致）：${data.item?.file_name || picked}`
+          : `已重新关联底稿：${data.item?.file_name || picked}`,
+      );
+      if (autoJump) {
+        void handleJump(itemId, false);
+      }
+    } catch (e) {
+      showToast(`重新关联异常：${String(e)}`);
+    }
+  };
+
+  const handleGeneratePractice = async () => {
+    if (!apiBase || practiceBusy) return;
+    setPracticeBusy(true);
+    try {
+      const res = await fetch(`${apiBase}/api/practice`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.detail || '生成练习底稿失败');
+        return;
+      }
+      const folder = data.folder || (data.path ? String(data.path).replace(/[\\/][^\\/]+$/, '') : '');
+      if (folder) {
+        void invoke('open_dir', { path: folder });
+      }
+      showToast(`已生成练习底稿：${data.path}`);
+    } catch (e) {
+      showToast(`生成练习底稿异常：${String(e)}`);
+    } finally {
+      setPracticeBusy(false);
+    }
+  };
+
+  const handleMigrateDataDir = async () => {
+    if (!apiBase || dataDirBusy) return;
+    const picked = await invoke<string | null>('pick_folder');
+    if (!picked) return;
+    setDataDirBusy(true);
+    setDataDirResult(null);
+    try {
+      const res = await fetch(`${apiBase}/api/settings/data-dir`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ new_dir: picked }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setDataDirResult({ message: data.detail || '数据目录设置失败', restartRequired: false, error: true });
+        return;
+      }
+      setDataDirResult({
+        message: data.message || `已设置新数据目录：${data.data_dir}`,
+        restartRequired: Boolean(data.restart_required),
+      });
+    } catch (e) {
+      setDataDirResult({ message: `迁移异常：${String(e)}`, restartRequired: false, error: true });
+    } finally {
+      setDataDirBusy(false);
     }
   };
 
@@ -404,10 +561,26 @@ export const App: React.FC = () => {
 
         <div className="p-2.5 border-t border-slate-800 space-y-1.5">
           <button
+            onClick={() => void handleGeneratePractice()}
+            disabled={practiceBusy}
+            className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 flex items-center gap-1.5 text-slate-200 cursor-pointer"
+          >
+            <FileSpreadsheet size={13} className="text-sky-400" /> {practiceBusy ? '正在生成…' : '生成练习底稿'}
+          </button>
+          <button
             onClick={() => void handleBackup(true)}
             className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center gap-1.5 text-slate-200 cursor-pointer"
           >
             <Shield size={13} className="text-emerald-400" /> DPAPI 加密备份
+          </button>
+          <button
+            onClick={() => {
+              setDataDirResult(null);
+              setDataDirModalOpen(true);
+            }}
+            className="w-full px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center gap-1.5 text-slate-300 cursor-pointer"
+          >
+            <Settings size={13} className="text-amber-400" /> 数据目录设置
           </button>
           <button
             onClick={() => dataDir && void invoke('open_dir', { path: dataDir })}
@@ -599,12 +772,20 @@ export const App: React.FC = () => {
                 <div className="text-[11px] text-slate-400">{selectedItem.source_name}</div>
                 <div className="font-mono text-sky-300">{selectedItem.location_text}</div>
                 <div className="text-[11px] text-slate-500 break-all">{selectedItem.file_path}</div>
-                <button
-                  onClick={() => void handleJump(selectedItem.id, false)}
-                  className="mt-2 w-full py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-medium flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <ExternalLink size={13} /> 定位回原底稿单元格
-                </button>
+                <div className="mt-2 flex flex-col gap-1.5">
+                  <button
+                    onClick={() => void handleJump(selectedItem.id, false)}
+                    className="w-full py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-medium flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <ExternalLink size={13} /> 定位回原底稿单元格
+                  </button>
+                  <button
+                    onClick={() => void handleRelink(selectedItem.id, false)}
+                    className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Link2 size={13} /> 重新关联底稿
+                  </button>
+                </div>
               </div>
 
               <label className="block space-y-1">
@@ -729,6 +910,147 @@ export const App: React.FC = () => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* File Missing -> Seamless Relink Modal */}
+      {missingFileDialog && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+          <div className="max-w-md w-full rounded-2xl bg-slate-900 border border-rose-500/50 p-5 space-y-3">
+            <h3 className="text-sm font-bold text-rose-300 flex items-center gap-1.5">
+              <AlertTriangle size={16} /> 未找到原底稿文件
+            </h3>
+            <p className="text-slate-300">{missingFileDialog.detail}</p>
+            <div className="text-[11px] bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-1">
+              <div className="text-slate-400">原文件：{missingFileDialog.fileName}</div>
+              {missingFileDialog.filePath && (
+                <div className="text-slate-500 break-all">{missingFileDialog.filePath}</div>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-400">
+              若底稿已移动或重命名，可点击下方按钮选择新位置并重新关联，之后将自动尝试定位原单元格。
+            </p>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                onClick={() => setMissingFileDialog(null)}
+                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                onClick={() => void handleRelink(missingFileDialog.itemId, true)}
+                className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white flex items-center gap-1 cursor-pointer"
+              >
+                <Link2 size={13} /> 重新关联底稿
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Data Directory Info & Migration Modal */}
+      {dataDirModalOpen && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+          <div className="max-w-lg w-full rounded-2xl bg-slate-900 border border-slate-700 p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-100 flex items-center gap-1.5">
+                <Settings size={15} className="text-amber-400" /> 数据目录设置与迁移
+              </h3>
+              <button
+                onClick={() => setDataDirModalOpen(false)}
+                className="p-1 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <div className="space-y-2 text-[11px] bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+              <div>
+                <span className="text-slate-500">当前数据目录：</span>
+                <div className="font-mono text-sky-300 break-all mt-0.5">{dataDir || '—'}</div>
+              </div>
+              {defaultDataDir && defaultDataDir !== dataDir && (
+                <div>
+                  <span className="text-slate-500">系统默认目录：</span>
+                  <div className="font-mono text-slate-400 break-all mt-0.5">{defaultDataDir}</div>
+                </div>
+              )}
+              <div className="text-slate-400 pt-1">
+                数据库文件 <code className="text-slate-300">data.db</code> 大小：
+                {(dbSizeBytes / 1024).toFixed(1)} KB（纯本地存储，不上传任何底稿内容）
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              迁移会将当前 <code className="text-slate-300">data.db</code>、<code className="text-slate-300">config.json</code> 和备份安全复制到目标目录，并保留原目录作为备份。若目标目录已有 <code className="text-slate-300">data.db</code>，将直接切换而不会覆盖。
+            </p>
+            {dataDirResult && (
+              <div
+                className={`p-3 rounded-xl border text-[11px] space-y-2 ${
+                  dataDirResult.error
+                    ? 'bg-rose-950/40 border-rose-500/40 text-rose-200'
+                    : 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200'
+                }`}
+              >
+                <div>{dataDirResult.message}</div>
+                {dataDirResult.restartRequired && (
+                  <button
+                    onClick={() => void invoke('quit_app')}
+                    className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-medium cursor-pointer"
+                  >
+                    立即退出以便重启
+                  </button>
+                )}
+              </div>
+            )}
+            <div className="flex items-center justify-between pt-1">
+              <button
+                onClick={() => dataDir && void invoke('open_dir', { path: dataDir })}
+                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center gap-1 cursor-pointer"
+              >
+                <FolderOpen size={13} /> 打开当前目录
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setDataDirModalOpen(false)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 cursor-pointer"
+                >
+                  关闭
+                </button>
+                <button
+                  onClick={() => void handleMigrateDataDir()}
+                  disabled={dataDirBusy}
+                  className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-medium cursor-pointer"
+                >
+                  {dataDirBusy ? '正在迁移…' : '选择新目录并迁移'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 5-second Post-Capture Undo Bar */}
+      {undoBar && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 px-4 py-2.5 rounded-xl bg-slate-900 border border-emerald-500/60 text-slate-100 shadow-2xl z-50 flex items-center gap-3">
+          <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
+          <div className="text-xs">
+            <span className="font-medium text-emerald-200">已登记事项 #{undoBar.itemId}：</span>
+            <span className="text-slate-200">{undoBar.fileName}</span>
+            {undoBar.locationText && <span className="text-sky-300 font-mono ml-1.5">{undoBar.locationText}</span>}
+            <span className="text-slate-400 ml-2">({undoBar.secondsLeft}s)</span>
+          </div>
+          <button
+            onClick={() => void handleUndoCapture()}
+            className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-medium flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            <RotateCcw size={12} /> 撤销登记
+          </button>
+          <button
+            onClick={() => setUndoBar(null)}
+            className="p-0.5 text-slate-400 hover:text-white cursor-pointer"
+            title="关闭提示"
+          >
+            <X size={13} />
+          </button>
         </div>
       )}
 

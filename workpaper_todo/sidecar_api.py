@@ -11,6 +11,7 @@ import ctypes
 import dataclasses
 import os
 import queue
+import shutil
 import socket
 import sys
 import threading
@@ -22,7 +23,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from . import capture, config as cfg_mod, jump, models, practice, secure, store as store_mod
+from . import capture, config as cfg_mod, jump, models, practice, secure, store as store_mod, win32util
 
 
 class ComStaWorker:
@@ -128,6 +129,14 @@ class ArchiveProjectRequest(BaseModel):
     archived: bool
 
 
+class RelinkRequest(BaseModel):
+    file_path: str
+
+
+class DataDirRequest(BaseModel):
+    new_dir: str
+
+
 def create_app(data_dir: Optional[str] = None) -> FastAPI:
     resolved_dir = data_dir or cfg_mod.default_data_dir()
     Path(resolved_dir).mkdir(parents=True, exist_ok=True)
@@ -162,8 +171,12 @@ def create_app(data_dir: Optional[str] = None) -> FastAPI:
             try:
                 counts = st.counts(include_archived=include_archived)
                 projects = [dataclasses.asdict(p) for p in st.project_infos()]
+                db_size = os.path.getsize(db_path) if os.path.exists(db_path) else 0
                 return {
                     "data_dir": resolved_dir,
+                    "default_data_dir": cfg_mod.default_root(),
+                    "db_path": db_path,
+                    "db_size_bytes": db_size,
                     "counts": counts,
                     "projects": projects,
                     "last_project": cfg.get("last_project", ""),
@@ -366,10 +379,102 @@ def create_app(data_dir: Optional[str] = None) -> FastAPI:
             finally:
                 st.close()
 
+    @app.post("/api/items/{item_id}/relink")
+    def api_relink(item_id: int, payload: RelinkRequest) -> Dict[str, Any]:
+        raw_path = (payload.file_path or "").strip()
+        if not raw_path:
+            raise HTTPException(status_code=400, detail="请提供新的底稿文件路径")
+        abs_path = os.path.abspath(raw_path)
+        if not os.path.isfile(abs_path):
+            raise HTTPException(status_code=400, detail=f"所选文件不存在：{abs_path}")
+
+        try:
+            new_volume, new_index = win32util.file_identity(abs_path)
+        except Exception:
+            new_volume, new_index = "", ""
+
+        with store_lock:
+            st = _open_store()
+            try:
+                item = st.get_item(item_id)
+                if item is None:
+                    raise HTTPException(status_code=404, detail="事项不存在")
+                old_path = item.file_path
+                identity_matched = bool(
+                    item.has_file_identity
+                    and new_volume
+                    and new_index
+                    and item.file_volume == new_volume
+                    and item.file_index == new_index
+                )
+                if new_volume and new_index:
+                    st.update_path(item_id, abs_path, new_volume, new_index)
+                else:
+                    st.update_path(item_id, abs_path)
+                if os.path.normcase(old_path) != os.path.normcase(abs_path):
+                    st.log_event(item_id, "relocate", old_path, abs_path)
+                updated = st.get_item(item_id)
+                return {
+                    "item": _serialize_item(updated) if updated else None,
+                    "identity_matched": identity_matched,
+                }
+            finally:
+                st.close()
+
+    @app.post("/api/settings/data-dir")
+    def api_set_data_dir(payload: DataDirRequest) -> Dict[str, Any]:
+        raw_dir = (payload.new_dir or "").strip()
+        if not raw_dir:
+            raise HTTPException(status_code=400, detail="请选择目标数据目录")
+        target = os.path.abspath(raw_dir)
+        current = os.path.abspath(resolved_dir)
+        if os.path.normcase(target) == os.path.normcase(current):
+            raise HTTPException(status_code=400, detail="所选目录就是当前数据目录")
+        if os.path.normcase(target).startswith(os.path.normcase(current) + os.sep):
+            raise HTTPException(status_code=400, detail="不能选择当前数据目录的子目录")
+
+        target_db = os.path.join(target, "data.db")
+        try:
+            if os.path.exists(target_db):
+                cfg_mod.set_data_dir(target)
+                return {
+                    "data_dir": target,
+                    "migrated": False,
+                    "existing_db": True,
+                    "restart_required": True,
+                    "message": f"目标目录已存在 data.db，已切换数据目录至 {target}（未覆盖原文件），重启应用后生效。",
+                }
+
+            os.makedirs(target, exist_ok=True)
+            with store_lock:
+                st = _open_store()
+                try:
+                    st.backup(target_db)
+                finally:
+                    st.close()
+                src_cfg = os.path.join(current, "config.json")
+                if os.path.exists(src_cfg):
+                    shutil.copy2(src_cfg, os.path.join(target, "config.json"))
+                src_backups = os.path.join(current, "backups")
+                if os.path.isdir(src_backups):
+                    shutil.copytree(src_backups, os.path.join(target, "backups"), dirs_exist_ok=True)
+            cfg_mod.set_data_dir(target)
+            return {
+                "data_dir": target,
+                "migrated": True,
+                "existing_db": False,
+                "restart_required": True,
+                "message": f"数据已安全迁移至 {target}，原目录已保留作为备份。请重启应用以启用新目录。",
+            }
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"迁移数据目录失败：{exc}") from exc
+
     @app.post("/api/practice")
     def api_practice() -> Dict[str, Any]:
-        path = practice.ensure_practice_workbook(resolved_dir)
-        return {"path": str(path)}
+        path = practice.create_practice_workbook(resolved_dir)
+        return {"path": str(path), "folder": str(Path(path).parent)}
 
     return app
 

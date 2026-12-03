@@ -62,6 +62,25 @@ fn pick_save_file(
 }
 
 #[tauri::command]
+fn pick_open_excel(app: AppHandle) -> Option<String> {
+    app.dialog()
+        .file()
+        .set_title("选择底稿文件")
+        .add_filter("Excel / WPS 表格", &["xlsx", "xlsm", "xls", "xlsb", "et"])
+        .blocking_pick_file()
+        .map(|p| p.to_string())
+}
+
+#[tauri::command]
+fn pick_folder(app: AppHandle) -> Option<String> {
+    app.dialog()
+        .file()
+        .set_title("选择新的数据目录")
+        .blocking_pick_folder()
+        .map(|p| p.to_string())
+}
+
+#[tauri::command]
 fn quit_app(app: AppHandle) {
     if let Some(flag) = app.try_state::<QuittingFlag>() {
         flag.0.store(true, Ordering::SeqCst);
@@ -315,6 +334,8 @@ pub fn run() {
             get_engine_info,
             open_dir,
             pick_save_file,
+            pick_open_excel,
+            pick_folder,
             quit_app
         ])
         .build(tauri::generate_context!())
