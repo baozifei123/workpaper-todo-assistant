@@ -23,7 +23,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from . import capture, config as cfg_mod, jump, models, practice, secure, store as store_mod, win32util
+from workpaper_todo import capture, config as cfg_mod, jump, models, practice, secure, store as store_mod, win32util
 
 
 class ComStaWorker:
