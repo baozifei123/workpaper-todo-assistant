@@ -24,3 +24,16 @@ venv/
 
 # Local GUI captures may contain workstation paths or customer-like demo details
 /testdata/*.png
+
+# Tauri & local tooling (added before Tauri migration)
+.claude/
+.codegraph/
+.rebon/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/resources/sidecar/
+tauri-app/node_modules/
+tauri-app/dist/
+tauri-app/src-tauri/target/
+tauri-app/src-tauri/gen/
+tauri-app/src-tauri/resources/sidecar/
