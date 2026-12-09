@@ -1,6 +1,6 @@
-# 底稿未完成助手 0.3.0
+# 底稿未完成助手 0.4.0
 
-审计底稿“未完成事项”的本地登记与定位工具。用户在 Excel / WPS 表格中选中审计程序单元格，
+审计底稿“未完成事项”的本地登记与定位工具（Tauri v2 + React 前端 + Python STA COM Sidecar）。用户在 Excel / WPS 表格中选中审计程序单元格，
 按一次热键登记；以后在清单里点击“定位底稿”，自动回到对应文件、工作表和单元格。
 
 - 纯本地、单机单人使用
@@ -30,45 +30,16 @@
 ## 运行环境
 
 - Windows 10 / 11（64 位）
-- 发布版不需要安装 Python
-- 源码运行：Python 3.13（开发环境使用 Anaconda）
-- 运行时依赖：`comtypes`、`openpyxl`（Tkinter、SQLite 为 Python 标准库）
-- 测试/构建依赖：`pytest`、`pyinstaller`、`pillow`
+- 发布版（NSIS 安装包）内置独立 Sidecar 引擎，不需要安装 Python
+- 源码开发：Python 3.13 + Node.js/pnpm + Rust/Tauri v2
 
-## 启动发布版
+## 启动与打包（Tauri v2）
 
-双击：
-
-```text
-dist\底稿未完成助手\底稿未完成助手.exe
-```
-
-或先构建/生成发布包：
-
-```bat
-build_exe.bat
-build_release.bat
-```
-
-发布包在 `release\底稿未完成助手-0.3.0.zip`，内含按用户安装程序 `安装程序.exe`、Inno Setup 6 标准安装包 `底稿未完成助手-0.3.0-安装程序.exe`、PowerShell 安装/卸载脚本和 Inno 脚本。两种安装程序都不需要管理员权限，默认安装到 `%LOCALAPPDATA%\Programs\底稿未完成助手`。如事务所 IT 已安装 Inno Setup 6，可运行 `build_inno.bat` 重新生成标准安装包。详见 `docs/发布与签名说明.md`。
+- 开发模式启动：双击 `启动桌面端_Tauri.bat`
+- 打包独立安装包：双击 `打包桌面端_Tauri.bat`（输出免管理员权限 NSIS 安装包）
 
 数据默认保存在 `%LOCALAPPDATA%\WorkpaperTodo\`，不在程序目录内。程序是本地明文 SQLite；
 加密备份只能由同一 Windows 用户在同一台电脑恢复。
-
-## 从源码运行
-
-```bat
-python -m pip install -r requirements.txt
-pythonw -X utf8 -m workpaper_todo.app
-```
-
-或双击 `run_dev.bat`（需要 `pythonw` 在 PATH 中）。
-
-测试数据目录可通过环境变量覆盖：
-
-```bat
-set WORKPAPER_TODO_DATA_DIR=E:\临时测试数据
-```
 
 ## 测试
 
@@ -78,43 +49,26 @@ set WPT_RUN_INTEGRATION=1
 python -m pytest tests -q
 ```
 
-真实联动测试会打开自己创建的临时工作簿，激活窗口，验证登记/定位/合并单元格/内容变化/未保存修改/
-文件改名重新关联等场景；结束时只关闭自己创建的测试工作簿，不会关闭或保存用户已打开的其他文档。
-当前本机完整套件共 **86 项通过**（核心 76 + 真实 Excel/WPS 4 + 真实 Tk 按钮 2 + 真实多显示器 1 + 首次引导/重新关联/主界面布局 Tk 3），完整运行通过。
-最终打包版验收记录见 `testdata/final_acceptance_v030.log`。
-
 ## 目录结构
 
 ```text
+tauri-app/          Tauri v2 + React/Tailwind 桌面前端、全局热键与系统托盘
 workpaper_todo/
-  app.py          Tkinter 主窗口、托盘、任务队列、热键、批量操作等
-  capture.py      从当前表格窗口读取选区，生成待登记信息
-  jump.py         从清单定位回底稿（打开/切换/核对/选中）
-  nativeom.py     通过 EXCEL7 窗口的 NativeOM 访问 Excel/WPS 对象模型
-  store.py        SQLite 存储、迁移、FTS5、历史、归档、导出、备份
-  secure.py       Windows DPAPI 加密备份
-  tray.py         原生 Windows 托盘图标和菜单
-  config.py       本地配置、数据目录指针
-  models.py       状态常量与数据类
-  win32util.py    窗口、进程、文件指纹、全局热键（纯 ctypes）
-  dialogs.py      重复登记、内容变化、详情、历史、归档、设置对话框
-  toast.py        右下角提示条（支持操作按钮）
+  sidecar_api.py    本地 FastAPI Sidecar 与独立 STA COM 工作线程
+  capture.py        从当前表格窗口读取选区，生成待登记信息
+  jump.py           从清单定位回底稿（打开/切换/核对/选中）
+  nativeom.py       通过 EXCEL7 窗口的 NativeOM 访问 Excel/WPS 对象模型
+  store.py          SQLite 存储、迁移、FTS5、历史、归档、导出、备份
+  secure.py         Windows DPAPI 加密备份
+  practice.py       合成练习底稿生成器
+  config.py         本地配置、数据目录指针
+  models.py         状态常量与数据类
+  win32util.py      窗口、进程、文件指纹、全局热键（纯 ctypes）
 tests/
-  test_core.py              纯逻辑单元测试
-  test_real_apps.py         真实 Excel/WPS 联动测试（默认跳过）
-  test_button_real_apps.py  真实 Tk 登记按钮联动测试（默认跳过）
-tools/                      安装/发布/签名/验收/探测脚本（不属于运行时）
-  installer_app.py          按用户安装程序源码
-  install_per_user.ps1      PowerShell 安装脚本
-  uninstall_per_user.ps1    PowerShell 卸载脚本
-  sign_exe.ps1              使用 PFX 证书签名
-  test_signing.ps1          自签名流程验证（不用于正式分发）
-installer.iss               Inno Setup 6 脚本
-build_inno.bat              生成 Inno Setup 标准安装包
-docs/使用说明.md            面向使用者的说明
-docs/发布与签名说明.md      构建、安装、签名和回滚
-docs/兼容性验证记录.md      实际验证边界
-docs/加载项方案评估.md      Excel/WPS 加载项方案比较
+  test_core.py      核心纯逻辑单元测试
+  test_real_apps.py 真实 Excel/WPS 联动测试（默认跳过）
+tools/              COM 探测与签名辅助脚本（不属于运行时）
+docs/               使用说明、发布说明与兼容性记录
 ```
 
 ## 实现要点

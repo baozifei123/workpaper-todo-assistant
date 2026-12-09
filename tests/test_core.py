@@ -3,18 +3,16 @@
 import csv
 import datetime as _dt
 import os
-import queue
 import sqlite3
 import sys
 from types import SimpleNamespace
-from unittest.mock import Mock
 
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from workpaper_todo import (
-    app as app_module, capture, config, jump, nativeom, secure, store, win32util,
+    capture, config, jump, nativeom, secure, store, win32util,
 )
 from workpaper_todo.models import (
     Item, SelectionInfo, STATUS_DONE, STATUS_TODO, STATUS_WAITING,
@@ -376,20 +374,6 @@ def test_data_dir_pointer_roundtrip(tmp_path, monkeypatch):
     assert config.default_data_dir() == str(tmp_path / "local" / "WorkpaperTodo")
 
 
-def test_suggest_project_from_folder():
-    assert app_module.suggest_project(r"E:\项目A\底稿\应收账款.xlsx", "") == "项目A"
-    assert app_module.suggest_project(r"E:\项目A\底稿\应收账款.xlsx", "项目B") == "项目B"
-    assert app_module.suggest_project(r"E:\项目A\底稿\应收账款.xlsx", "", False) == "未分类"
-
-
-def test_redact_absolute_paths():
-    text = r"failed E:\客户\底稿\应收账款.xlsx and \\server\share\a.xlsx"
-    redacted = app_module._redact_paths(text)
-    assert "应收账款.xlsx" not in redacted
-    assert "<path>" in redacted
-    assert "failed" in redacted
-
-
 def test_dpapi_secure_roundtrip(tmp_path):
     data = "审计底稿测试".encode("utf-8")
     protected = secure.protect(data)
@@ -403,95 +387,6 @@ def test_dpapi_secure_roundtrip(tmp_path):
     assert enc.read_bytes().startswith(secure.MAGIC)
     secure.decrypt_file(str(enc), str(out))
     assert out.read_bytes() == data
-
-
-def test_auto_backup_creates_and_prunes(tmp_path, monkeypatch):
-    data_dir = tmp_path / "data"
-    data_dir.mkdir()
-    st = store.Store(str(data_dir / "data.db"))
-    cfg = config.Config(str(data_dir))
-    cfg.set("auto_backup_keep", 2)
-    gui = app_module.App.__new__(app_module.App)
-    gui.data_dir = str(data_dir)
-    gui.store = st
-    gui.config = cfg
-    # Pretend older automatic backups exist.
-    backup_dir = data_dir / "backups"
-    backup_dir.mkdir()
-    for name in ("auto-20260101-000000.db", "auto-20260102-000000.db",
-                 "auto-20260103-000000.db"):
-        (backup_dir / name).write_bytes(b"old")
-    gui._auto_backup()
-    files = sorted(backup_dir.glob("auto-*.db"))
-    assert len(files) == 2
-    assert cfg.get("last_auto_backup")
-    st.close()
-
-
-def test_change_data_dir_copies_database(tmp_path, monkeypatch):
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
-    old = tmp_path / "old"
-    old.mkdir()
-    st = store.Store(str(old / "data.db"))
-    st.add_item(make_info(), "项目A")
-    cfg = config.Config(str(old))
-    gui = app_module.App.__new__(app_module.App)
-    gui.data_dir = str(old)
-    gui.store = st
-    gui.config = cfg
-    gui.root = object()
-    new = tmp_path / "new"
-    new.mkdir()
-    monkeypatch.setattr(app_module.filedialog, "askdirectory",
-                        lambda **kwargs: str(new))
-    monkeypatch.setattr(app_module.messagebox, "askyesno", lambda *a, **k: True)
-    infos, errors = [], []
-    monkeypatch.setattr(app_module.messagebox, "showinfo",
-                        lambda *a, **k: infos.append(a))
-    monkeypatch.setattr(app_module.messagebox, "showerror",
-                        lambda *a, **k: errors.append(a))
-    gui.change_data_dir()
-    assert not errors
-    assert (new / "data.db").is_file()
-    assert (new / "config.json").is_file()
-    assert config.default_data_dir() == str(new)
-    copied = store.Store(str(new / "data.db"))
-    try:
-        assert len(copied.all_items()) == 1
-    finally:
-        copied.close()
-    st.close()
-
-
-def test_encrypted_backup_end_to_end(tmp_path, monkeypatch):
-    data_dir = tmp_path / "data"
-    data_dir.mkdir()
-    st = store.Store(str(data_dir / "data.db"))
-    st.add_item(make_info(), "项目A")
-    cfg = config.Config(str(data_dir))
-    gui = app_module.App.__new__(app_module.App)
-    gui.data_dir = str(data_dir)
-    gui.store = st
-    gui.config = cfg
-    gui.root = object()
-    dest = tmp_path / "backup.db.enc"
-    monkeypatch.setattr(app_module.filedialog, "asksaveasfilename",
-                        lambda **kwargs: str(dest))
-    errors = []
-    monkeypatch.setattr(app_module.messagebox, "showinfo", lambda *a, **k: None)
-    monkeypatch.setattr(app_module.messagebox, "showerror",
-                        lambda *a, **k: errors.append(a))
-    gui.encrypted_backup()
-    assert not errors
-    assert dest.read_bytes().startswith(secure.MAGIC)
-    restored = tmp_path / "restored.db"
-    secure.decrypt_file(str(dest), str(restored))
-    check = store.Store(str(restored))
-    try:
-        assert len(check.all_items()) == 1
-    finally:
-        check.close()
-    st.close()
 
 
 def test_snapshot_uses_full_cell_value_not_clipped_display():
@@ -588,98 +483,6 @@ def test_snapshot_read_failure_is_not_treated_as_blank(monkeypatch):
         jump.current_snapshot(object(), "Sheet1", "A1")
 
 
-def test_duplicate_update_reuses_existing_item(temp_store, tmp_path, monkeypatch):
-    existing_id = temp_store.add_item(make_info(snapshot="旧内容"), "项目A")
-    gui = app_module.App.__new__(app_module.App)
-    gui.store = temp_store
-    gui.config = config.Config(str(tmp_path))
-    gui.project_var = SimpleNamespace(get=lambda: "项目A")
-    gui._ensure_visible = Mock()
-    gui.refresh = Mock()
-    gui.toast = Mock()
-    gui.show_detail = Mock()
-    monkeypatch.setattr(app_module, "DuplicateDialog",
-                        lambda *args: SimpleNamespace(show=lambda: "update"))
-    gui._handle_capture(make_info(snapshot="新内容"), "项目A")
-    assert len(temp_store.all_items()) == 1
-    assert temp_store.get_item(existing_id).snapshot == "新内容"
-    gui.show_detail.assert_called_once_with(existing_id)
-
-
-def test_mismatch_update_waits_for_success(monkeypatch):
-    from workpaper_todo import app
-    gui = app.App.__new__(app.App)
-    gui.store = Mock()
-    gui.locate_item = Mock()
-    gui._ensure_visible = Mock()
-    monkeypatch.setattr(app, "MismatchDialog", lambda *args: SimpleNamespace(
-        show=lambda: "update"))
-    original = Item(id=5, snapshot="原始内容")
-    after_success = Mock()
-    gui._handle_jump_error(original, jump.ContentMismatch("原始内容", "新内容"),
-                           False, after_success)
-    gui.store.update_snapshot.assert_not_called()
-    candidate = gui.locate_item.call_args.args[0]
-    assert original.snapshot == "原始内容"
-    assert candidate.snapshot == "新内容"
-    assert gui.locate_item.call_args.kwargs["snapshot_to_save"] == "新内容"
-    assert gui.locate_item.call_args.kwargs["allow_mismatch"] is False
-
-
-def test_relink_does_not_save_path_until_success(monkeypatch):
-    from workpaper_todo import app
-    gui = app.App.__new__(app.App)
-    gui.store = Mock()
-    gui.locate_item = Mock()
-    gui._ensure_visible = Mock()
-    gui.refresh = Mock()
-    gui.toast = Mock()
-    gui.root = object()
-    target = r"E:\新位置.xlsx"
-
-    class FakeRelinkDialog:
-        def __init__(self, _app, _item):
-            pass
-
-        def show(self):
-            return target
-
-    monkeypatch.setattr(app, "RelinkDialog", FakeRelinkDialog)
-    monkeypatch.setattr(app.win32util, "file_identity",
-                        lambda _path: ("volume", "index"))
-    monkeypatch.setattr(app.nativeom, "path_key", lambda path: path.lower())
-    item = Item(id=5, file_path=r"E:\旧位置.xlsx", snapshot="记录内容")
-    gui._handle_jump_error(item, jump.FileMissing("missing"), False, None)
-    gui.store.update_path.assert_not_called()
-    candidate = gui.locate_item.call_args.args[0]
-    assert candidate.file_path == target
-    assert gui.locate_item.call_args.kwargs["relink_from"] == item.file_path
-    gui.locate_item.call_args.kwargs["after_success"](object())
-    gui.store.update_path.assert_called_once_with(5, target, "volume", "index")
-    gui.store.log_event.assert_called_once_with(
-        5, "relocate", item.file_path, target)
-
-
-def test_completed_shortcut_is_ignored_while_dialog_open():
-    from workpaper_todo import app
-    gui = app.App.__new__(app.App)
-    gui._dialog_open = lambda: True
-    gui.set_selected_status = Mock()
-    gui._accel_done()
-    gui.set_selected_status.assert_not_called()
-
-
-def test_worker_shuts_down_after_processing():
-    from workpaper_todo.app import Worker
-    results = queue.Queue()
-    worker = Worker(results)
-    worker.submit(lambda: 42, "test", lambda _: None, lambda _: None)
-    message = results.get(timeout=5)
-    assert message[2] == 42 and message[3] is None
-    worker.stop()
-    assert not worker.thread.is_alive()
-
-
 def test_unassigned_quick_view_includes_only_open_unowned_items(tmp_path):
     db = store.Store(str(tmp_path / "unassigned.db"))
     try:
@@ -725,135 +528,6 @@ def test_legacy_config_keeps_saved_filters_in_custom_view(tmp_path):
     loaded = config.Config(str(tmp_path))
     assert loaded.get("quick_view") == "自定义"
     assert loaded.get("filter_status") == STATUS_DOING
-
-
-def test_quick_view_params_and_manual_filter_reset():
-    class Var:
-        def __init__(self, value):
-            self.value = value
-
-        def get(self):
-            return self.value
-
-        def set(self, value):
-            self.value = value
-
-    gui = app_module.App.__new__(app_module.App)
-    gui.quick_view_var = Var("待跟进")
-    gui.status_filter_var = Var("待办")
-    gui.aging_filter_var = Var("全部")
-    gui._aging_days = lambda: None
-    assert gui._effective_list_filters() == {
-        "status_filter": STATUS_WAITING, "aging_days": None,
-        "unassigned_only": False}
-    gui.quick_view_var.set("无人负责")
-    assert gui._effective_list_filters() == {
-        "status_filter": "待办", "aging_days": None,
-        "unassigned_only": True}
-    gui.quick_view_var.set("等待>7天")
-    assert gui._effective_list_filters() == {
-        "status_filter": STATUS_WAITING, "aging_days": 7,
-        "unassigned_only": False}
-    gui.quick_view_var.set("自定义")
-    gui.status_filter_var.set(STATUS_DOING)
-    gui.aging_filter_var.set("等待>30天")
-    gui._aging_days = lambda: 30
-    assert gui._effective_list_filters() == {
-        "status_filter": STATUS_DOING, "aging_days": 30,
-        "unassigned_only": False}
-
-
-def test_receipt_quick_action_does_not_change_status():
-    from workpaper_todo.dialogs import QuickFollowUpDialog
-
-    dialog = QuickFollowUpDialog.__new__(QuickFollowUpDialog)
-    dialog.item = Item(status=STATUS_WAITING)
-    dialog.received_var = Mock()
-    dialog.status_var = Mock()
-    dialog._mark_received_today()
-    assert dialog.received_var.set.call_args.args[0] == _dt.date.today().isoformat()
-    dialog.status_var.set.assert_not_called()
-
-
-def test_toast_secondary_action_invokes_selected_callback():
-    from workpaper_todo.toast import Toast
-
-    toast = Toast.__new__(Toast)
-    toast.close = Mock()
-    calls = []
-    Toast._run_action(toast, lambda: calls.append("view"))
-    toast.close.assert_called_once_with()
-    assert calls == ["view"]
-
-
-def test_clear_filters_resets_all_controls_and_persists():
-    class Var:
-        def __init__(self, value):
-            self.value = value
-
-        def get(self):
-            return self.value
-
-        def set(self, value):
-            self.value = value
-
-    gui = app_module.App.__new__(app_module.App)
-    gui.quick_view_var = Var("无人负责")
-    gui.status_filter_var = Var(STATUS_WAITING)
-    gui.project_filter_var = Var("旧项目")
-    gui.aging_filter_var = Var("等待>30天")
-    gui.include_archived_var = Var(True)
-    gui.search_var = Var("旧关键词")
-    gui.config = SimpleNamespace(data={}, save=Mock())
-    gui.refresh = Mock()
-
-    gui.clear_filters()
-
-    assert gui.quick_view_var.get() == "待办"
-    assert gui.status_filter_var.get() == "待办"
-    assert gui.project_filter_var.get() == "全部"
-    assert gui.aging_filter_var.get() == "全部"
-    assert gui.include_archived_var.get() is False
-    assert gui.search_var.get() == ""
-    assert gui.config.data["quick_view"] == "待办"
-    gui.config.save.assert_called_once_with()
-    gui.refresh.assert_called_once_with()
-
-
-def test_manual_status_filter_switches_quick_view_to_custom():
-    gui = app_module.App.__new__(app_module.App)
-    gui.quick_view_var = SimpleNamespace(
-        get=lambda: "自定义", set=Mock())
-    gui.status_filter_var = SimpleNamespace(get=lambda: STATUS_DOING)
-    gui.project_filter_var = SimpleNamespace(get=lambda: "全部")
-    gui.aging_filter_var = SimpleNamespace(get=lambda: "全部")
-    gui.status_box = object()
-    gui.aging_box = object()
-    gui.config = SimpleNamespace(data={}, save=Mock())
-    gui.refresh = Mock()
-
-    gui._on_filter_change(SimpleNamespace(widget=gui.status_box))
-
-    gui.quick_view_var.set.assert_called_once_with("自定义")
-    assert gui.config.data["filter_status"] == STATUS_DOING
-    gui.config.save.assert_called_once_with()
-    gui.refresh.assert_called_once_with()
-
-
-def test_waiting_column_sort_toggles_and_persists():
-    gui = app_module.App.__new__(app_module.App)
-    gui.waiting_sort = ""
-    gui.config = SimpleNamespace(set=Mock())
-    gui.tree = Mock()
-    gui.refresh = Mock()
-
-    gui.toggle_waiting_sort()
-    assert gui.waiting_sort == "desc"
-    gui.config.set.assert_called_with("sort_waiting", "desc")
-    assert gui.tree.heading.call_args.kwargs["text"] == "等待 ↓"
-    gui.toggle_waiting_sort()
-    assert gui.waiting_sort == "asc"
-    assert gui.tree.heading.call_args.kwargs["text"] == "等待 ↑"
 
 
 def test_clamp_rect_keeps_window_inside_negative_coordinate_monitor():
