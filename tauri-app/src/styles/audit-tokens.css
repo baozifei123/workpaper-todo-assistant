@@ -1,0 +1,300 @@
+/* ==========================================================================
+   Audit Workbench Shared Design System — Track A (Precision Business Gray)
+   Wave 0 Reference Token Sheet (Tailwind CSS v4 + Native Desktop Controls)
+   Light-Default (#F6F7F9 / #FFFFFF / #1B365D) + Optional Dark (#111317)
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surface Ramp */
+  --bg-canvas: #f6f7f9;
+  --bg-sidebar: #eff1f5;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f2f4f7;
+  --bg-hover: #eaecf0;
+  --bg-active: #e2e8f2;
+  --bg-inset: #f8f9fb;
+  --bg-darkroom: #141920;
+
+  /* Borders & Hairlines */
+  --border-hairline: #e4e7ec;
+  --border-strong: #d0d5dd;
+  --border-subtle: #edf0f4;
+
+  /* Text Hierarchy */
+  --text-primary: #101828;
+  --text-secondary: #344054;
+  --text-muted: #667085;
+  --text-faint: #98a2b3;
+
+  /* Single Brand Primary — Zhonghui Deep Navy */
+  --accent: #1b365d;
+  --accent-hover: #142947;
+  --accent-active: #0f2038;
+  --accent-soft: #ebf0f7;
+  --accent-soft-hover: #dce5f2;
+  --accent-border: #c3d2e6;
+  --accent-fg: #ffffff;
+  --accent-text: #1b365d;
+  --accent-ring: rgba(27, 54, 93, 0.24);
+
+  /* Semantic Status (Restrained, High-Contrast) */
+  --status-danger-bg: #fef3f2;
+  --status-danger-text: #b42318;
+  --status-danger-border: #fecdca;
+  --status-danger-dot: #d92d20;
+
+  --status-warn-bg: #fffaeb;
+  --status-warn-text: #b54708;
+  --status-warn-border: #fedf89;
+  --status-warn-dot: #dc6803;
+
+  --status-info-bg: #eff6ff;
+  --status-info-text: #1d4ed8;
+  --status-info-border: #bfdbfe;
+  --status-info-dot: #2563eb;
+
+  --status-ok-bg: #ecfdf3;
+  --status-ok-text: #067647;
+  --status-ok-border: #abefc6;
+  --status-ok-dot: #16a34a;
+
+  /* Shadows & Scrollbar */
+  --shadow-popover: 0 8px 24px -4px rgba(16, 24, 40, 0.10), 0 2px 6px -2px rgba(16, 24, 40, 0.05);
+  --shadow-modal: 0 20px 44px -8px rgba(16, 24, 40, 0.18), 0 4px 12px -4px rgba(16, 24, 40, 0.08);
+  --backdrop: rgba(16, 24, 40, 0.36);
+  --scrollbar-thumb: rgba(102, 112, 133, 0.28);
+  --scrollbar-thumb-hover: rgba(102, 112, 133, 0.48);
+
+  /* Typography */
+  --font-sans: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Mono", "Consolas", "SFMono-Regular", ui-monospace, monospace;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surface Ramp — Calm Deep Charcoal (never harsh #020617) */
+  --bg-canvas: #111317;
+  --bg-sidebar: #0d0f13;
+  --bg-surface: #171a21;
+  --bg-subtle: #1e222b;
+  --bg-hover: #252a35;
+  --bg-active: #1f2b3d;
+  --bg-inset: #13161c;
+  --bg-darkroom: #0b0e13;
+
+  /* Borders & Hairlines */
+  --border-hairline: #262c36;
+  --border-strong: #353d4b;
+  --border-subtle: #1e232c;
+
+  /* Text Hierarchy */
+  --text-primary: #f2f4f7;
+  --text-secondary: #cfd5df;
+  --text-muted: #8b95a7;
+  --text-faint: #636d80;
+
+  /* Single Brand Primary — Accessible Slate-Blue on Charcoal */
+  --accent: #3b6fb6;
+  --accent-hover: #4b82cc;
+  --accent-active: #2e5d9d;
+  --accent-soft: rgba(59, 111, 182, 0.18);
+  --accent-soft-hover: rgba(59, 111, 182, 0.26);
+  --accent-border: rgba(96, 150, 224, 0.36);
+  --accent-fg: #ffffff;
+  --accent-text: #7cb3f5;
+  --accent-ring: rgba(96, 150, 224, 0.36);
+
+  /* Semantic Status (Dark-Calibrated) */
+  --status-danger-bg: rgba(248, 113, 113, 0.13);
+  --status-danger-text: #fca5a5;
+  --status-danger-border: rgba(248, 113, 113, 0.30);
+  --status-danger-dot: #f87171;
+
+  --status-warn-bg: rgba(251, 191, 36, 0.13);
+  --status-warn-text: #fcd34d;
+  --status-warn-border: rgba(251, 191, 36, 0.30);
+  --status-warn-dot: #fbbf24;
+
+  --status-info-bg: rgba(96, 165, 250, 0.14);
+  --status-info-text: #93c5fd;
+  --status-info-border: rgba(96, 165, 250, 0.30);
+  --status-info-dot: #60a5fa;
+
+  --status-ok-bg: rgba(74, 222, 128, 0.13);
+  --status-ok-text: #86efac;
+  --status-ok-border: rgba(74, 222, 128, 0.30);
+  --status-ok-dot: #4ade80;
+
+  /* Shadows & Scrollbar */
+  --shadow-popover: 0 10px 28px -4px rgba(0, 0, 0, 0.48), 0 2px 8px -2px rgba(0, 0, 0, 0.32);
+  --shadow-modal: 0 24px 52px -8px rgba(0, 0, 0, 0.64), 0 4px 14px -4px rgba(0, 0, 0, 0.42);
+  --backdrop: rgba(0, 0, 0, 0.56);
+  --scrollbar-thumb: rgba(148, 163, 184, 0.24);
+  --scrollbar-thumb-hover: rgba(148, 163, 184, 0.42);
+}
+
+/* Base Reset & Desktop Ergonomics */
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Global Tabular Numerals for Tables, Counters, Dates */
+table,
+.aw-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.aw-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Thin, Non-Intrusive Desktop Scrollbars (Light + Dark Aware) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+/* Focus Ring Discipline */
+:focus-visible {
+  outline: 2px solid var(--accent-ring);
+  outline-offset: 1px;
+}
+
+/* Native Checkboxes Match Single Brand Accent */
+input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+
+/* Reusable Precision Desktop Controls */
+.aw-input {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.aw-input::placeholder {
+  color: var(--text-faint);
+}
+
+.aw-input:hover:not(:disabled) {
+  border-color: var(--text-muted);
+}
+
+.aw-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.aw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.aw-btn:hover:not(:disabled) {
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.aw-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.aw-btn-primary {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.aw-btn-primary:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background-color: var(--accent-hover);
+  color: var(--accent-fg);
+}
+
+.aw-btn-ghost {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--text-muted);
+}
+
+.aw-btn-ghost:hover:not(:disabled) {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.aw-btn-danger {
+  border-color: var(--status-danger-border);
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger-text);
+}
+
+.aw-btn-danger:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.aw-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.35;
+}
