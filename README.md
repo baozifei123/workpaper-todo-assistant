@@ -1,4 +1,4 @@
-# 底稿未完成助手 0.4.0
+# 底稿未完成助手 0.4.1
 
 审计底稿“未完成事项”的本地登记与定位工具（Tauri v2 + React 前端 + Python STA COM Sidecar）。用户在 Excel / WPS 表格中选中审计程序单元格，
 按一次热键登记；以后在清单里点击“定位底稿”，自动回到对应文件、工作表和单元格。
@@ -8,46 +8,42 @@
 - 同时支持 Microsoft Excel 和 WPS 表格
 - 关闭主窗口后默认留在系统托盘，热键继续有效
 
-## 主要功能
+## 安装与使用
 
-- 热键/按钮登记当前单元格，支持普通单元格和一个合并单元格。
-- 自动记录文件路径、工作表、位置、内容快照、时间、来源软件和文件指纹。
-- 清单支持状态、项目、账龄、归档筛选和全文搜索。
-- 多选批量改状态、改项目、删除；详情预览和变更历史。
-- 缺失资料负责人、索取日期、收到日期和等待天数。
-- 项目自动建议和归档。
-- 重复登记可查看、更新现有事项或仍然新增；登记后 5 秒内可撤销。
-- 定位底稿不保存、不覆盖、不关闭原文件；文件改名/移动可重新关联并核对文件指纹。
-- 每日自动备份、普通备份、Windows DPAPI 加密备份/解密。
-- 导出 CSV、带文件链接的 Excel 复核清单和 HTML 复核清单。
-- 数据目录可在设置中迁移（复制后重启生效）。
-- 运行日志自动轮转并脱敏绝对路径。
-- 首次使用引导、热键可用性提示和本机合成练习底稿；练习文件生成在数据目录下，不覆盖旧文件。
-- 快捷视图“待办 / 待跟进 / 无人负责 / 等待>7天”，支持一键清除筛选和按等待天数排序。
-- 选中事项可快速补录资料、负责人、索取/收到日期和手动状态；收到资料不会自动改变状态。
-- 登记提示可撤销或直接查看事项；文件重新关联提供路径/指纹确认，定位成功后才保存新路径。
+- Windows 10 / 11 x64，需 WebView2 运行时。双击 `release\底稿未完成助手_0.4.1_x64-setup.exe` 按当前用户安装，无需管理员权限。缺少 WebView2 时安装程序可能需要联网。
+- 便携版请完整解压 ZIP，保留与主程序同级的 sidecar 文件夹。两个版本均内置 Python，无需另装解释器。便携版与安装版默认共用同一份本机数据。
+- 在「工具与数据」生成练习底稿，打开生成的工作簿，选中 B5，按 Ctrl+Alt+D 登记。若组合键不可用，可在「工具与数据 → 全局登记热键」更换。登记后 5 秒内可撤销。
+- 清单支持项目、状态、等待资料和负责人筛选，支持批量更改状态、导出 CSV、Excel 和 HTML。点击事项可以定位回原底稿，文件移动后请先核对新旧路径及文件指纹，再确认关联。
+- 编辑详情后，停止输入 0.7 秒或移开焦点即可保存。看到「保存失败」时可重试，切换事项后草稿仍在当前窗口中。彻底退出前请确认已保存。
+- 首次关闭窗口会解释托盘操作。左键点击托盘图标可重新打开，右键选择「彻底退出」停止引擎并释放热键。
+- 引擎启动异常时按提示排查后点击「重新启动引擎」。技术详情可能含本机路径，转发前请检查。
 
-## 运行环境
+数据默认保存在 %LOCALAPPDATA%\WorkpaperTodo，独立于安装目录。数据库为本地明文 SQLite。「工具与数据」提供普通备份、Windows DPAPI 加密备份和目录迁移。加密备份限同一 Windows 用户在同一台电脑恢复。迁移后请立即彻底退出并重启。
 
-- Windows 10 / 11（64 位）
-- 发布版（NSIS 安装包）内置独立 Sidecar 引擎，不需要安装 Python
-- 源码开发：Python 3.13 + Node.js/pnpm + Rust/Tauri v2
+## 源码开发与打包
 
-## 启动与打包（Tauri v2）
+准备 Windows x64、Python 3.13、Node.js 24、pnpm 10、Rust MSVC、Visual Studio C++ 生成工具和 Windows SDK。在项目根目录执行以下命令。
 
-- 开发模式启动：双击 `启动桌面端_Tauri.bat`
-- 打包独立安装包：双击 `打包桌面端_Tauri.bat`（输出免管理员权限 NSIS 安装包）
+```bat
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-数据默认保存在 `%LOCALAPPDATA%\WorkpaperTodo\`，不在程序目录内。程序是本地明文 SQLite；
-加密备份只能由同一 Windows 用户在同一台电脑恢复。
+- 双击「启动桌面端_Tauri.bat」进入开发模式，双击「打包桌面端_Tauri.bat」构建安装包、便携 ZIP 和 SHA256SUMS.txt，输出到 release 目录。
+- 脚本优先使用 WPT_PYTHON_EXE 指定的解释器，其次是项目 .venv，最后使用 PATH 上的 python。默认使用项目内的 Cargo 构建目录，也可通过 CARGO_TARGET_DIR 指定。
 
 ## 测试
 
 ```bat
-python -m pytest tests/test_core.py -q
-set WPT_RUN_INTEGRATION=1
-python -m pytest tests -q
+.venv\Scripts\python.exe -m pytest tests -q
+node --test tauri-app/tests/saves.test.mjs
+cd tauri-app
+pnpm build
+cargo check --locked --manifest-path src-tauri/Cargo.toml
+cargo test --release --lib --manifest-path src-tauri/Cargo.toml
 ```
+
+在根目录设置 WPT_RUN_INTEGRATION=1 后运行 Python 测试，可额外测试真实 Excel/WPS。用例会激活临时工作簿窗口。设置 WPT_TEST_SIDECAR 为已解压的 wpt-sidecar.exe 绝对路径，可直接验证发布引擎。详见 [发版验收](docs/桌面版验收.md)。
 
 ## 目录结构
 

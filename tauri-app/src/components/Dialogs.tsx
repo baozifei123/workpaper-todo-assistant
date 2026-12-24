@@ -1,3 +1,5 @@
+import { HotkeySettings } from './HotkeySettings';
+import type { Hotkey } from '../types/todo';
 import React from 'react';
 import {
   AlertTriangle,
@@ -31,6 +33,8 @@ interface DataDirResultState {
 }
 
 interface DialogsProps {
+  hotkey: Hotkey;
+  onHotkey: (value: Hotkey) => void;
   mismatchDialog: MismatchDialogState | null;
   onCloseMismatch: () => void;
   onConfirmMismatchJump: (itemId: number) => void;
@@ -55,6 +59,8 @@ interface DialogsProps {
 }
 
 export const Dialogs: React.FC<DialogsProps> = ({
+  hotkey,
+  onHotkey,
   mismatchDialog,
   onCloseMismatch,
   onConfirmMismatchJump,
@@ -184,7 +190,7 @@ export const Dialogs: React.FC<DialogsProps> = ({
           onClick={onCloseToolsModal}
         >
           <div
-            className="max-w-lg w-full rounded-lg bg-surface border border-hairline p-5 space-y-4"
+            className="max-w-lg w-full max-h-full overflow-y-auto rounded-lg bg-surface border border-hairline p-5 space-y-4"
             style={{ boxShadow: 'var(--shadow-modal)' }}
             onClick={e => e.stopPropagation()}
           >
@@ -197,6 +203,8 @@ export const Dialogs: React.FC<DialogsProps> = ({
                 <X size={15} />
               </button>
             </div>
+
+            <HotkeySettings current={hotkey} onChange={onHotkey} />
 
             {/* Quick Maintenance Actions */}
             <div className="grid grid-cols-3 gap-2">

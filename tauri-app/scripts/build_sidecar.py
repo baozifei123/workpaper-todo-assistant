@@ -1,7 +1,6 @@
 """Build PyInstaller sidecar for WorkpaperTodo (底稿未完成助手) into src-tauri/resources/sidecar."""
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 import sys
@@ -12,13 +11,8 @@ RESOURCES_SIDECAR = ROOT / "tauri-app" / "src-tauri" / "resources" / "sidecar"
 WORK_DIR = ROOT / "tauri-app" / ".pyinstaller-work"
 
 
-def resolve_python() -> str:
-    anaconda = Path(r"C:\ProgramData\anaconda3\python.exe")
-    return str(anaconda) if anaconda.exists() else sys.executable
-
-
 def main() -> int:
-    py = resolve_python()
+    py = sys.executable
     entry = ROOT / "workpaper_todo" / "sidecar_api.py"
     if WORK_DIR.exists():
         shutil.rmtree(WORK_DIR, ignore_errors=True)

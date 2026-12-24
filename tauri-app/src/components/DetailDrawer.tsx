@@ -17,7 +17,9 @@ interface DetailDrawerProps {
   onDelete: (id: number) => Promise<void>;
   onJump: (id: number) => void;
   onRelink: (id: number) => void;
-  onUpdateField: (id: number, patch: Partial<TodoItem>) => void;
+  onUpdateField: (id: number, patch: import('../saves').Edit) => void;
+  onFlush: () => void;
+  saveStatus: string;
 }
 
 export const DetailDrawer: React.FC<DetailDrawerProps> = ({
@@ -30,6 +32,8 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
   onJump,
   onRelink,
   onUpdateField,
+  onFlush,
+  saveStatus,
 }) => {
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -97,6 +101,12 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
         </div>
       </div>
 
+      {saveStatus && (
+        <div role="status" className="px-4 py-1 text-[11.5px] bg-inset text-ink-secondary border-b border-hairline">
+          {saveStatus}
+        </div>
+      )}
+
       {/* Scrollable Body */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {/* Source & Location Card */}
@@ -149,13 +159,10 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
           <label className="block space-y-1">
             <span className="block text-[11.5px] font-medium text-ink-muted">缺失资料说明</span>
             <input
-              defaultValue={item.missing_info}
-              key={`mi-${item.id}-${item.updated_at}`}
+              value={item.missing_info ?? ''}
               placeholder="例如：银行对账单盖章扫描件、合同附件…"
-              onBlur={e =>
-                e.target.value !== item.missing_info &&
-                onUpdateField(item.id, { missing_info: e.target.value })
-              }
+              onChange={e => onUpdateField(item.id, { missing_info: e.target.value })}
+              onBlur={onFlush}
               className="aw-input w-full h-8 px-2.5"
             />
           </label>
@@ -164,13 +171,10 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
             <label className="block space-y-1">
               <span className="block text-[11.5px] font-medium text-ink-muted">负责人</span>
               <input
-                defaultValue={item.missing_owner}
-                key={`mo-${item.id}-${item.updated_at}`}
+                value={item.missing_owner ?? ''}
                 placeholder="姓名"
-                onBlur={e =>
-                  e.target.value !== item.missing_owner &&
-                  onUpdateField(item.id, { missing_owner: e.target.value })
-                }
+                onChange={e => onUpdateField(item.id, { missing_owner: e.target.value })}
+                onBlur={onFlush}
                 className="aw-input w-full h-8 px-2.5"
               />
             </label>
@@ -178,12 +182,9 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
               <span className="block text-[11.5px] font-medium text-ink-muted">索取日期</span>
               <input
                 type="date"
-                defaultValue={item.missing_requested_at}
-                key={`mr-${item.id}-${item.updated_at}`}
-                onBlur={e =>
-                  e.target.value !== item.missing_requested_at &&
-                  onUpdateField(item.id, { missing_requested_at: e.target.value })
-                }
+                value={item.missing_requested_at ?? ''}
+                onChange={e => onUpdateField(item.id, { missing_requested_at: e.target.value })}
+                onBlur={onFlush}
                 className="aw-input w-full h-8 px-2 aw-tabular"
               />
             </label>
@@ -193,13 +194,10 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
             <span className="block text-[11.5px] font-medium text-ink-muted">备注</span>
             <textarea
               rows={3}
-              defaultValue={item.note}
-              key={`nt-${item.id}-${item.updated_at}`}
+              value={item.note ?? ''}
               placeholder="补充跟进进展或底稿复核说明…"
-              onBlur={e =>
-                e.target.value !== item.note &&
-                onUpdateField(item.id, { note: e.target.value })
-              }
+              onChange={e => onUpdateField(item.id, { note: e.target.value })}
+              onBlur={onFlush}
               className="aw-input w-full px-2.5 py-2 resize-y"
             />
           </label>

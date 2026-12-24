@@ -1,11 +1,18 @@
 @echo off
+setlocal
 chcp 65001 >nul
-cd /d "%~dp0tauri-app"
-set "CARGO_TARGET_DIR=E:\code\.tauri-target-cache"
-if not exist node_modules call pnpm install
-call pnpm run tauri:dev
-if errorlevel 1 (
-  echo.
-  echo [启动失败] 请查看上方报错信息；若提示端口 1422 被占用，请先从右下角系统托盘彻底退出已运行的底稿未完成助手。
-  pause
-)
+cd /d "%~dp0" || exit /b 1
+if not defined WPT_PYTHON_EXE if exist ".venv\Scripts\python.exe" set "WPT_PYTHON_EXE=%CD%\.venv\Scripts\python.exe"
+if not defined WPT_PYTHON_EXE set "WPT_PYTHON_EXE=python"
+"%WPT_PYTHON_EXE%" -X utf8 -c "import comtypes, fastapi, uvicorn, openpyxl" || goto failed
+cd tauri-app || goto failed
+if not defined CARGO_TARGET_DIR set "CARGO_TARGET_DIR=%CD%\src-tauri\target"
+for %%I in ("%CARGO_TARGET_DIR%") do set "CARGO_TARGET_DIR=%%~fI"
+call pnpm install --frozen-lockfile || goto failed
+if not exist src-tauri\resources\sidecar mkdir src-tauri\resources\sidecar
+call pnpm run tauri:dev || goto failed
+exit /b 0
+:failed
+echo [失败] 请检查上方错误信息，按 README 安装依赖或设置 WPT_PYTHON_EXE。
+if not defined CI pause
+exit /b 1

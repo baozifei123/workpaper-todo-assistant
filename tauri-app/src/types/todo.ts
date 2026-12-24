@@ -1,7 +1,11 @@
 export interface EngineInfo {
   host: string;
   port: number;
-  hotkey: string;
+}
+
+export interface Hotkey {
+  keys: string;
+  registered: boolean;
   error: string | null;
 }
 

@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { Recovery } from './components/Recovery';
+import { useDesktop } from './useDesktop';
+import { Saves, type Drafts } from './saves';
 import { AlertTriangle, CheckCircle2, RotateCcw, X } from 'lucide-react';
 import { DetailDrawer } from './components/DetailDrawer';
 import { Dialogs } from './components/Dialogs';
@@ -9,6 +12,7 @@ import { TodoTable } from './components/TodoTable';
 import { TopToolbar } from './components/TopToolbar';
 import {
   EngineInfo,
+  Hotkey,
   ItemEvent,
   ProjectInfo,
   STATUSES,
@@ -105,33 +109,71 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [undoBar]);
 
-  // Boot sidecar connection
+  const [hotkey, setHotkey] = useState<Hotkey | null>(null);
+  const [drafts, setDrafts] = useState<Drafts>({});
+  const [savedId, setSavedId] = useState<number>();
+  const [attempt, setAttempt] = useState(0);
+  const request = useRef(0);
+  const engine = useRef('');
+  const refreshLatest = useRef<() => void>(() => {});
+  const [saves] = useState(() => new Saves(async (id, patch, retry) => {
+    // A failed engine may have exited between edits. Resolve its live port again on retry.
+    if (retry) {
+      const info = await invoke<EngineInfo>('get_engine_info', { restart: false });
+      const base = 'http://' + info.host + ':' + info.port;
+      engine.current = base;
+      setApiBase(base);
+    }
+    const res = await fetch(engine.current + '/api/items/' + id, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+      signal: AbortSignal.timeout(12000),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.item?.id !== id) throw new Error(data.detail || '无法写入本地数据');
+    return data.item;
+  }, (pending, saved) => {
+    setDrafts(pending);
+    if (saved) {
+      setItems(prev => prev.map(i => i.id === saved.id ? saved : i));
+      setSavedId(saved.id);
+      refreshLatest.current();
+    }
+  }));
+  const { ask, quit, prompt } = useDesktop(saves);
+
   useEffect(() => {
+    let active = true;
     (async () => {
       try {
-        const info = await invoke<EngineInfo>('get_engine_info');
-        if (info.error || !info.port) {
-          setBootError(info.error || '未能连接到本地 COM 引擎');
-          return;
-        }
-        const base = `http://${info.host}:${info.port}`;
+        const [info, binding] = await Promise.all([
+          invoke<EngineInfo>('get_engine_info', { restart: attempt > 0 }),
+          invoke<Hotkey>('get_hotkey'),
+        ]);
+        if (!active) return;
+        const base = 'http://' + info.host + ':' + info.port;
+        const response = await fetch(base + '/api/summary', { signal: AbortSignal.timeout(12000) });
+        if (!response.ok) throw new Error('本地数据库连接失败 HTTP ' + response.status);
+        const sum = await response.json();
+        if (!active) return;
+        engine.current = base;
         setApiBase(base);
-        const sumRes = await fetch(`${base}/api/summary`);
-        if (sumRes.ok) {
-          const sum = await sumRes.json();
-          setDataDir(sum.data_dir || '');
-          setDefaultDataDir(sum.default_data_dir || '');
-          setDbSizeBytes(typeof sum.db_size_bytes === 'number' ? sum.db_size_bytes : 0);
-          setCaptureProject(sum.last_project || '');
-        }
+        setHotkey(binding);
+        setDataDir(sum.data_dir || '');
+        setDefaultDataDir(sum.default_data_dir || '');
+        setDbSizeBytes(sum.db_size_bytes || 0);
+        setCaptureProject(sum.last_project || '');
       } catch (e) {
-        setBootError(String(e));
+        if (active) setBootError(String(e));
       }
     })();
-  }, []);
+    return () => { active = false; };
+  }, [attempt]);
 
   const refresh = useCallback(async () => {
     if (!apiBase) return;
+    const seq = ++request.current;
     const params = new URLSearchParams();
     if (statusFilter) params.set('status', statusFilter);
     if (projectFilter) params.set('project', projectFilter);
@@ -141,10 +183,14 @@ export const App: React.FC = () => {
     if (unassignedOnly) params.set('unassigned_only', 'true');
     try {
       const r = await fetch(`${apiBase}/api/items?${params.toString()}`);
-      if (!r.ok) return;
+      if (!r.ok) throw new Error('读取清单失败 HTTP ' + r.status);
       const data = await r.json();
-      setItems(data.items || []);
-      setCounts(data.counts || {});
+      if (seq !== request.current) return;
+      const rows: TodoItem[] = data.items || [];
+      setItems(rows);
+      setCheckedIds(prev => new Set(rows.filter(row => prev.has(row.id)).map(row => row.id)));
+      const total = data.counts?.合计 || 0;
+      setCounts({ ...data.counts, 全部: total, 未完成合计: total - (data.counts?.已完成 || 0) });
       setProjects(data.projects || []);
     } catch (e) {
       showToast(`刷新失败：${String(e)}`);
@@ -152,6 +198,7 @@ export const App: React.FC = () => {
   }, [apiBase, statusFilter, projectFilter, keyword, agingDays, includeArchived, unassignedOnly, showToast]);
 
   useEffect(() => {
+    refreshLatest.current = refresh;
     void refresh();
   }, [refresh]);
 
@@ -170,6 +217,7 @@ export const App: React.FC = () => {
   // Desktop keyboard ergonomics: Ctrl+F, Esc, ArrowUp/ArrowDown
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (prompt) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         searchInputRef.current?.focus();
@@ -204,7 +252,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [items, selectedId, mismatchDialog, missingFileDialog, toolsModalOpen]);
+  }, [items, selectedId, mismatchDialog, missingFileDialog, toolsModalOpen, prompt]);
 
   // Draggable detail drawer resize
   const handleResizeDrawer = useCallback(
@@ -263,6 +311,7 @@ export const App: React.FC = () => {
   const handleUndoCapture = async () => {
     if (!apiBase || !undoBar) return;
     const targetId = undoBar.itemId;
+    if (saves.drafts[targetId]) return showToast('还有修改未保存，请先完成保存。');
     setUndoBar(null);
     try {
       const res = await fetch(`${apiBase}/api/items/${targetId}`, { method: 'DELETE' });
@@ -278,7 +327,7 @@ export const App: React.FC = () => {
     }
   };
 
-  // Listen for global hotkey Ctrl+Alt+D from Tauri Rust layer
+  // Capture before changing focus away from Excel/WPS.
   useEffect(() => {
     const p = listen('wpt://hotkey-capture', () => {
       void handleCapture(false);
@@ -322,7 +371,7 @@ export const App: React.FC = () => {
         return;
       }
       setMismatchDialog(null);
-      showToast(data.opened_fresh ? '已打开原底稿并定位单元格' : '已切换并定位到目标单元格');
+      showToast('已切换并定位到目标单元格');
     } catch (e) {
       showToast(`定位异常：${String(e)}`);
     }
@@ -333,16 +382,21 @@ export const App: React.FC = () => {
     try {
       const picked = await invoke<string | null>('pick_open_excel');
       if (!picked) return;
-      const res = await fetch(`${apiBase}/api/items/${itemId}/relink`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ file_path: picked }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.detail || '重新关联失败');
-        return;
-      }
+      const relink = async (confirmed: boolean) => {
+        const res = await fetch(apiBase + '/api/items/' + itemId + '/relink', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ file_path: picked, confirmed }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '重新关联失败');
+        return data;
+      };
+      const preview = await relink(false);
+      const identity = preview.identity_matched ? '文件指纹一致。' : '无法确认文件指纹一致，请仔细核对。';
+      if (!await ask('更改事项 #' + itemId + ' 的底稿路径？',
+        identity + '\n原文件：' + preview.old_path + '\n新文件：' + picked, '确认关联')) return;
+      const data = await relink(true);
       setMissingFileDialog(null);
       await refresh();
       showToast(
@@ -384,6 +438,8 @@ export const App: React.FC = () => {
     if (!apiBase || dataDirBusy) return;
     const picked = await invoke<string | null>('pick_folder');
     if (!picked) return;
+    if (Object.keys(saves.drafts).length) return showToast('还有修改未保存，请先完成保存。');
+    if (!await ask('迁移或切换数据目录？', '原目录将保留。若目标已有数据库，重启后将使用目标库。\n' + picked, '确认更改')) return;
     setDataDirBusy(true);
     setDataDirResult(null);
     try {
@@ -408,38 +464,35 @@ export const App: React.FC = () => {
     }
   };
 
-  const updateItemField = async (itemId: number, patch: Partial<TodoItem>) => {
-    if (!apiBase) return;
-    const res = await fetch(`${apiBase}/api/items/${itemId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    });
-    if (res.ok) {
-      void refresh();
-    }
-  };
-
   const handleDeleteItem = async (itemId: number) => {
-    if (!apiBase) return;
-    const res = await fetch(`${apiBase}/api/items/${itemId}`, { method: 'DELETE' });
-    if (res.ok) {
+    if (saves.drafts[itemId]) return showToast('还有修改未保存，请先完成保存。');
+    try {
+      const res = await fetch(apiBase + '/api/items/' + itemId, { method: 'DELETE' });
+      if (!res.ok) throw new Error('请检查本地数据目录');
       setSelectedId(null);
-      showToast(`已删除事项 #${itemId}`);
+      showToast('已删除事项 #' + itemId);
       void refresh();
+    } catch (e) {
+      showToast('删除失败：' + String(e));
     }
   };
 
   const handleBatchStatus = async (status: string) => {
-    if (!apiBase || checkedIds.size === 0) return;
-    const count = checkedIds.size;
-    await fetch(`${apiBase}/api/items/batch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: Array.from(checkedIds), action: 'status', value: status }),
-    });
-    setCheckedIds(new Set());
-    showToast(`已批量将 ${count} 条事项设为「${status}」`);
+    const ids = [...checkedIds];
+    if (!ids.length || !await ask('批量更改状态？', '将所选 ' + ids.length + ' 条事项标为「' + status + '」。', '确认更改')) return;
+    if (ids.some(id => saves.drafts[id])) return showToast('所选事项还有修改未保存。');
+    try {
+      const response = await fetch(apiBase + '/api/items/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, action: 'status', value: status }),
+      });
+      if (!response.ok) throw new Error('请刷新清单后核对状态');
+      setCheckedIds(new Set());
+      showToast('已将 ' + ids.length + ' 条事项标为「' + status + '」');
+    } catch (e) {
+      showToast('批量更改失败：' + String(e));
+    }
     void refresh();
   };
 
@@ -490,32 +543,22 @@ export const App: React.FC = () => {
       : statusFilter;
 
   if (bootError) {
-    return (
-      <div className="h-full flex items-center justify-center p-8 bg-canvas text-ink">
-        <div
-          className="max-w-lg w-full rounded-lg border p-6 space-y-3 bg-surface"
-          style={{ borderColor: 'var(--status-danger-border)', boxShadow: 'var(--shadow-modal)' }}
-        >
-          <div className="flex items-center gap-2">
-            <AlertTriangle size={18} style={{ color: 'var(--status-danger-dot)' }} />
-            <h1 className="text-[15px] font-semibold" style={{ color: 'var(--status-danger-text)' }}>
-              底稿未完成助手引擎启动失败
-            </h1>
-          </div>
-          <pre
-            className="p-3 rounded-md bg-inset border border-hairline text-[12px] aw-mono whitespace-pre-wrap break-all"
-            style={{ color: 'var(--status-danger-text)' }}
-          >
-            {bootError}
-          </pre>
-        </div>
-      </div>
-    );
+    return <>{prompt}<Recovery detail={bootError} retry={() => {
+      setBootError(null);
+      setAttempt(n => n + 1);
+    }} /></>;
   }
+  if (!hotkey) return <>{prompt}<div role="status" className="grid h-full place-items-center bg-canvas text-ink-muted">正在连接本地引擎…</div></>;
+
+  const keys = hotkey.registered ? hotkey.keys : '';
+  const draft = selectedItem && drafts[selectedItem.id];
+  const failed = Object.entries(drafts).filter(([, d]) => d.error);
 
   return (
     <div className="flex h-full bg-canvas text-ink overflow-hidden">
+      {prompt}
       <Sidebar
+        hotkey={keys}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(prev => !prev)}
         statusFilter={statusFilter}
@@ -553,6 +596,7 @@ export const App: React.FC = () => {
       {/* Main Workspace */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <TopToolbar
+          hotkey={keys}
           keyword={keyword}
           onKeywordChange={setKeyword}
           captureProject={captureProject}
@@ -562,6 +606,23 @@ export const App: React.FC = () => {
           onRefresh={() => void refresh()}
           searchInputRef={searchInputRef}
         />
+
+        {!hotkey.registered && (
+          <div role="alert" className="flex items-center gap-2 px-4 py-2 text-[12px] bg-inset" style={{ color: 'var(--status-warn-text)' }}>
+            <AlertTriangle size={14} />登记热键未启用。{hotkey.error}
+            <button className="aw-btn h-7 ml-auto" onClick={() => setToolsModalOpen(true)}>设置热键</button>
+          </div>
+        )}
+        {failed.length > 0 && (
+          <div className="max-h-28 overflow-auto shrink-0" role="alert">
+            {failed.map(([id, entry]) => (
+              <div key={id} className="flex gap-2 px-4 py-2 text-[12px] items-center bg-inset" style={{ color: 'var(--status-danger-text)' }}>
+                <span title={entry.error}>事项 #{id} 保存失败，修改仍保留在当前窗口。</span>
+                <button className="aw-btn h-7 ml-auto" onClick={() => void saves.flush(Number(id))}>重试保存</button>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Contextual Batch Action Bar (appears only when rows checked) */}
         {checkedIds.size > 0 && (
@@ -593,6 +654,7 @@ export const App: React.FC = () => {
         {/* Main Split: Ledger Table + Resizable/Closeable Detail Drawer */}
         <div className="flex-1 flex min-h-0">
           <TodoTable
+            hotkey={keys}
             items={items}
             selectedId={selectedId}
             checkedIds={checkedIds}
@@ -613,7 +675,9 @@ export const App: React.FC = () => {
 
           {selectedItem && (
             <DetailDrawer
-              item={selectedItem}
+              item={{ ...selectedItem, ...draft?.patch }}
+              onFlush={() => void saves.flush(selectedItem.id)}
+              saveStatus={draft?.error ? '保存失败，请在上方重试' : draft ? (draft.saving ? '正在保存…' : '待保存') : savedId === selectedItem.id ? '已保存' : ''}
               events={events}
               width={drawerWidth}
               onResizeStart={handleResizeDrawer}
@@ -621,7 +685,7 @@ export const App: React.FC = () => {
               onDelete={handleDeleteItem}
               onJump={id => void handleJump(id, false)}
               onRelink={id => void handleRelink(id, false)}
-              onUpdateField={(id, patch) => void updateItemField(id, patch)}
+              onUpdateField={(id, patch) => saves.edit(id, patch)}
             />
           )}
         </div>
@@ -647,6 +711,8 @@ export const App: React.FC = () => {
 
       {/* Modals */}
       <Dialogs
+        hotkey={hotkey}
+        onHotkey={setHotkey}
         mismatchDialog={mismatchDialog}
         onCloseMismatch={() => setMismatchDialog(null)}
         onConfirmMismatchJump={id => void handleJump(id, true)}
@@ -665,7 +731,7 @@ export const App: React.FC = () => {
         onBackup={enc => void handleBackup(enc)}
         onOpenDataDir={() => dataDir && void invoke('open_dir', { path: dataDir })}
         onMigrateDataDir={() => void handleMigrateDataDir()}
-        onQuitApp={() => void invoke('quit_app')}
+        onQuitApp={() => void quit()}
       />
 
       {/* 5-second Post-Capture Undo Bar */}

@@ -17,6 +17,7 @@ import {
 } from '../types/todo';
 
 interface SidebarProps {
+  hotkey: string;
   collapsed: boolean;
   onToggleCollapse: () => void;
   statusFilter: string;
@@ -51,6 +52,7 @@ const BrandMark: React.FC = () => (
 );
 
 export const Sidebar: React.FC<SidebarProps> = ({
+  hotkey,
   collapsed,
   onToggleCollapse,
   statusFilter,
@@ -139,7 +141,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               底稿未完成助手
             </div>
             <div className="text-[11px] text-ink-muted truncate leading-tight mt-0.5">
-              只读追踪 · <span className="aw-mono">Ctrl+Alt+D</span>
+              只读追踪 · <span className="aw-mono">{hotkey || '热键未启用'}</span>
             </div>
           </div>
         </div>

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 
 interface TopToolbarProps {
+  hotkey: string;
   keyword: string;
   onKeywordChange: (val: string) => void;
   captureProject: string;
@@ -24,6 +25,7 @@ interface TopToolbarProps {
 }
 
 export const TopToolbar: React.FC<TopToolbarProps> = ({
+  hotkey,
   keyword,
   onKeywordChange,
   captureProject,
@@ -87,7 +89,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
           value={captureProject}
           onChange={e => onCaptureProjectChange(e.target.value)}
           placeholder="默认登记项目"
-          title="按 Ctrl+Alt+D 或点击右侧登记时默认归属的审计项目"
+          title="登记时默认归属的审计项目"
           className="aw-input w-full h-[30px] pl-8 pr-2.5"
         />
       </div>
@@ -98,7 +100,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
       <button
         onClick={onCapture}
         className="aw-btn aw-btn-primary px-3"
-        title="捕获当前 Excel / WPS 选中单元格（全局热键 Ctrl+Alt+D）"
+        title={hotkey ? "登记选中单元格 · " + hotkey : "登记选中单元格"}
       >
         <PlusCircle size={14} />
         <span>登记当前单元格</span>

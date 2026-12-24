@@ -1,16 +1,17 @@
+mod hotkey;
 use serde::Serialize;
 use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::thread;
+use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
@@ -22,16 +23,85 @@ const CREATE_NO_WINDOW: u32 = 0x08000000;
 pub struct EngineInfo {
     pub host: String,
     pub port: u16,
-    pub hotkey: String,
-    pub error: Option<String>,
 }
 
-struct EngineProcess(Mutex<Option<Child>>);
+struct EngineProcess(Mutex<Option<(EngineChild, EngineInfo)>>);
+
+struct EngineChild {
+    process: Child,
+    #[cfg(windows)]
+    _job: std::os::windows::io::OwnedHandle,
+}
+
+impl Drop for EngineChild {
+    fn drop(&mut self) {
+        let _ = self.process.kill();
+        let _ = self.process.wait();
+        // Closing the last job handle also stops any engine descendants.
+    }
+}
+
+#[cfg(windows)]
+fn attach_job(child: &Child) -> std::io::Result<std::os::windows::io::OwnedHandle> {
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use windows_sys::Win32::System::JobObjects::*;
+    let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+    limits.BasicLimitInformation.LimitFlags =
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
+    // SAFETY: the unnamed job is owned here, the child handle stays live, and
+    // the buffer length matches the limit structure for this information class.
+    unsafe {
+        let raw = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        if raw.is_null() {
+            return Err(std::io::Error::last_os_error());
+        }
+        let job = OwnedHandle::from_raw_handle(raw);
+        if SetInformationJobObject(
+            raw,
+            JobObjectExtendedLimitInformation,
+            (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+            std::mem::size_of_val(&limits) as u32,
+        ) == 0
+            || AssignProcessToJobObject(raw, child.as_raw_handle()) == 0
+        {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(job)
+    }
+}
 struct QuittingFlag(AtomicBool);
+struct UiReady(AtomicBool);
 
 #[tauri::command]
-fn get_engine_info(state: State<'_, EngineInfo>) -> EngineInfo {
-    state.inner().clone()
+async fn get_engine_info(app: AppHandle, restart: bool) -> Result<EngineInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<EngineProcess>();
+        let mut engine = state.0.lock().map_err(|e| e.to_string())?;
+        if app.state::<QuittingFlag>().0.load(Ordering::SeqCst) {
+            return Err("应用正在退出".into());
+        }
+        if let Some((child, info)) = engine.as_mut() {
+            if !restart && matches!(child.process.try_wait(), Ok(None)) {
+                return Ok(info.clone());
+            }
+            *engine = None;
+        }
+        let (child, info) = spawn_sidecar(app.path().resource_dir().ok().as_deref())?;
+        *engine = Some((child, info.clone()));
+        Ok(info)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn ui_ready(ready: State<'_, UiReady>) {
+    ready.0.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn hide_to_tray(window: tauri::Window) -> Result<(), String> {
+    window.hide().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -111,31 +181,15 @@ fn find_dev_root() -> Option<PathBuf> {
 }
 
 fn resolve_python() -> String {
-    if let Ok(env_py) = std::env::var("WPT_PYTHON_EXE") {
-        if !env_py.trim().is_empty() && Path::new(&env_py).exists() {
-            return env_py;
-        }
-    }
-    let anaconda = r"C:\ProgramData\anaconda3\python.exe";
-    if Path::new(anaconda).exists() {
-        return anaconda.to_string();
-    }
-    "python".to_string()
+    std::env::var("WPT_PYTHON_EXE")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .unwrap_or_else(|| "python".into())
 }
 
-fn kill_child_tree(child: &mut Child) {
-    #[cfg(target_os = "windows")]
-    {
-        let pid = child.id().to_string();
-        let mut tk = Command::new("taskkill");
-        tk.args(["/F", "/T", "/PID", &pid])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .creation_flags(CREATE_NO_WINDOW);
-        let _ = tk.status();
-    }
-    let _ = child.kill();
-    let _ = child.wait();
+#[tauri::command]
+fn show_window(app: AppHandle) {
+    show_main_window(&app);
 }
 
 fn show_main_window(app: &AppHandle) {
@@ -146,10 +200,14 @@ fn show_main_window(app: &AppHandle) {
     }
 }
 
-fn spawn_sidecar(resource_dir: Option<&Path>) -> Result<(Child, EngineInfo), String> {
-    let log_dir = std::env::var("LOCALAPPDATA")
-        .map(|d| PathBuf::from(d).join("WorkpaperTodo"))
-        .unwrap_or_else(|_| PathBuf::from(".workpaper-todo"));
+fn spawn_sidecar(resource_dir: Option<&Path>) -> Result<(EngineChild, EngineInfo), String> {
+    let log_dir = std::env::var_os("WORKPAPER_TODO_DATA_DIR")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("WorkpaperTodo"))
+        })
+        .unwrap_or_else(|| PathBuf::from(".workpaper-todo"));
     let _ = std::fs::create_dir_all(&log_dir);
     let log_path = log_dir.join("tauri-sidecar.log");
 
@@ -169,8 +227,16 @@ fn spawn_sidecar(resource_dir: Option<&Path>) -> Result<(Child, EngineInfo), Str
 
     let mut cmd = if let Some(root) = dev_root {
         let mut c = Command::new(resolve_python());
-        c.current_dir(&root)
-            .args(["-X", "utf8", "-m", "workpaper_todo.sidecar_api", "--host", "127.0.0.1", "--port", "0"]);
+        c.current_dir(&root).args([
+            "-X",
+            "utf8",
+            "-m",
+            "workpaper_todo.sidecar_api",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "0",
+        ]);
         c
     } else if let Some(exe) = bundled_exe {
         let mut c = Command::new(&exe);
@@ -178,11 +244,6 @@ fn spawn_sidecar(resource_dir: Option<&Path>) -> Result<(Child, EngineInfo), Str
             c.current_dir(parent);
         }
         c.args(["--host", "127.0.0.1", "--port", "0"]);
-        c
-    } else if let Some(root) = find_dev_root() {
-        let mut c = Command::new(resolve_python());
-        c.current_dir(&root)
-            .args(["-X", "utf8", "-m", "workpaper_todo.sidecar_api", "--host", "127.0.0.1", "--port", "0"]);
         c
     } else {
         return Err("未找到内置 COM 引擎 sidecar/wpt-sidecar.exe".into());
@@ -194,60 +255,49 @@ fn spawn_sidecar(resource_dir: Option<&Path>) -> Result<(Child, EngineInfo), Str
     cmd.stdout(Stdio::piped()).stderr(stderr_stdio);
     #[cfg(target_os = "windows")]
     {
-        cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd.creation_flags(CREATE_NO_WINDOW)
+            .env("WPT_ENGINE_JOB", "1");
     }
 
     let mut child = cmd.spawn().map_err(|e| format!("启动 COM 引擎失败: {e}"))?;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| "无法读取引擎输出流".to_string())?;
-    let mut reader = BufReader::new(stdout);
-    let mut line = String::new();
-    let mut info: Option<EngineInfo> = None;
-
-    for _ in 0..80 {
-        line.clear();
-        let n = reader.read_line(&mut line).map_err(|e| e.to_string())?;
-        if n == 0 {
-            break;
-        }
-        if let Some(rest) = line.trim().strip_prefix("WPT_SIDECAR_READY ") {
-            let mut host = "127.0.0.1".to_string();
-            let mut port: u16 = 0;
-            for part in rest.split_whitespace() {
-                if let Some(v) = part.strip_prefix("host=") {
-                    host = v.to_string();
-                } else if let Some(v) = part.strip_prefix("port=") {
-                    port = v.parse().unwrap_or(0);
-                }
-            }
-            info = Some(EngineInfo {
-                host,
-                port,
-                hotkey: "Ctrl+Alt+D".to_string(),
-                error: None,
-            });
-            break;
-        }
-    }
-
-    let resolved = match info {
-        Some(v) => v,
-        None => {
-            kill_child_tree(&mut child);
-            let tail = std::fs::read_to_string(&log_path).unwrap_or_default();
-            return Err(format!("引擎启动异常（日志见 {}）：\n{}", log_path.display(), tail));
-        }
+    #[cfg(windows)]
+    let job = attach_job(&child).map_err(|e| {
+        let _ = child.kill();
+        let _ = child.wait();
+        format!("无法管理引擎进程：{e}")
+    })?;
+    let mut child = EngineChild {
+        process: child,
+        #[cfg(windows)]
+        _job: job,
     };
-
+    let stdout = child.process.stdout.take().ok_or("无法读取引擎输出流")?;
+    let (tx, rx) = std::sync::mpsc::channel();
     thread::spawn(move || {
-        let mut sink = String::new();
-        while reader.read_line(&mut sink).unwrap_or(0) > 0 {
-            sink.clear();
+        let mut reader = BufReader::new(stdout);
+        for line in reader.by_ref().lines().take(80).map_while(Result::ok) {
+            if let Some(port) = line
+                .strip_prefix("WPT_SIDECAR_READY host=127.0.0.1 port=")
+                .and_then(|p| p.parse::<u16>().ok())
+                .filter(|p| *p != 0)
+            {
+                let _ = tx.send(EngineInfo {
+                    host: "127.0.0.1".into(),
+                    port,
+                });
+                let _ = std::io::copy(&mut reader, &mut std::io::sink());
+                return;
+            }
         }
     });
-
+    let resolved = rx.recv_timeout(Duration::from_secs(25)).map_err(|err| {
+        let tail = std::fs::read_to_string(&log_path).unwrap_or_default();
+        format!(
+            "引擎启动异常 ({err})，日志见 {}\n{}",
+            log_path.display(),
+            tail
+        )
+    })?;
     Ok((child, resolved))
 }
 
@@ -257,47 +307,30 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
-            let resource_dir = app.path().resource_dir().ok();
-            let (child_opt, info) = match spawn_sidecar(resource_dir.as_deref()) {
-                Ok((c, i)) => (Some(c), i),
-                Err(err) => (
-                    None,
-                    EngineInfo {
-                        host: "127.0.0.1".into(),
-                        port: 0,
-                        hotkey: "Ctrl+Alt+D".into(),
-                        error: Some(err),
-                    },
-                ),
-            };
-
-            app.manage(EngineProcess(Mutex::new(child_opt)));
+            app.manage(EngineProcess(Mutex::new(None)));
             app.manage(QuittingFlag(AtomicBool::new(false)));
-            app.manage(info);
-
-            // Global shortcut: Ctrl+Alt+D -> capture active Excel/WPS cell
-            let sc = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyD);
-            let _ = app.global_shortcut().on_shortcut(sc, |handle, _, event| {
-                if event.state() == ShortcutState::Pressed {
-                    let _ = handle.emit("wpt://hotkey-capture", ());
-                }
-            });
+            app.manage(UiReady(AtomicBool::new(false)));
+            hotkey::init(app.handle());
 
             // System tray
-            let open_item = MenuItem::with_id(app, "open", "打开底稿未完成助手", true, None::<&str>)?;
-            let cap_item = MenuItem::with_id(app, "capture", "登记当前单元格 (Ctrl+Alt+D)", true, None::<&str>)?;
+            let open_item =
+                MenuItem::with_id(app, "open", "打开底稿未完成助手", true, None::<&str>)?;
+            let cap_item = MenuItem::with_id(app, "capture", "登记当前单元格", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "彻底退出", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open_item, &cap_item, &quit_item])?;
 
             if let Some(icon) = app.default_window_icon().cloned() {
-                let _ = TrayIconBuilder::new()
+                TrayIconBuilder::new()
                     .icon(icon)
-                    .tooltip("底稿未完成助手（热键 Ctrl+Alt+D 监听中）")
+                    .tooltip("底稿未完成助手 · 点击打开清单")
                     .menu(&menu)
                     .on_menu_event(|handle, event| match event.id.as_ref() {
                         "open" => show_main_window(handle),
                         "capture" => {
                             let _ = handle.emit("wpt://hotkey-capture", ());
+                        }
+                        "quit" if handle.state::<UiReady>().0.load(Ordering::SeqCst) => {
+                            let _ = handle.emit("wpt://quit", ());
                         }
                         "quit" => quit_app(handle.clone()),
                         _ => {}
@@ -312,7 +345,7 @@ pub fn run() {
                             show_main_window(tray.app_handle());
                         }
                     })
-                    .build(app);
+                    .build(app)?;
             }
 
             Ok(())
@@ -326,12 +359,21 @@ pub fn run() {
                     .unwrap_or(false);
                 if !quitting {
                     api.prevent_close();
-                    let _ = window.hide();
+                    if window.state::<UiReady>().0.load(Ordering::SeqCst) {
+                        let _ = window.emit("wpt://close", ());
+                    } else {
+                        show_main_window(window.app_handle());
+                    }
                 }
             }
         })
         .invoke_handler(tauri::generate_handler![
             get_engine_info,
+            hotkey::get_hotkey,
+            hotkey::set_hotkey,
+            ui_ready,
+            hide_to_tray,
+            show_window,
             open_dir,
             pick_save_file,
             pick_open_excel,
@@ -345,9 +387,7 @@ pub fn run() {
         if matches!(event, RunEvent::Exit) {
             if let Some(proc_state) = app_handle.try_state::<EngineProcess>() {
                 if let Ok(mut guard) = proc_state.0.lock() {
-                    if let Some(mut child) = guard.take() {
-                        kill_child_tree(&mut child);
-                    }
+                    *guard = None;
                 }
             }
         }

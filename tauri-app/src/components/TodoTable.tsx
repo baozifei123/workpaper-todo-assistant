@@ -3,6 +3,7 @@ import { ExternalLink, FileSpreadsheet, Inbox } from 'lucide-react';
 import { STATUS_STYLE, TodoItem } from '../types/todo';
 
 interface TodoTableProps {
+  hotkey: string;
   items: TodoItem[];
   selectedId: number | null;
   checkedIds: Set<number>;
@@ -15,6 +16,7 @@ interface TodoTableProps {
 }
 
 export const TodoTable: React.FC<TodoTableProps> = ({
+  hotkey,
   items,
   selectedId,
   checkedIds,
@@ -37,8 +39,8 @@ export const TodoTable: React.FC<TodoTableProps> = ({
           <div className="space-y-1">
             <div className="text-[13.5px] font-semibold text-ink">当前筛选下暂无未完成事项</div>
             <p className="text-[12px] text-ink-muted leading-relaxed">
-              在 Excel 或 WPS 中选中需要追踪的底稿单元格，按下{' '}
-              <kbd className="aw-kbd">Ctrl+Alt+D</kbd> 即可无感登记，系统不会改写原底稿文件。
+              {hotkey ? <>在 Excel 或 WPS 选中单元格，按 <kbd className="aw-kbd">{hotkey}</kbd> 登记。原底稿不会被改写。</>
+                : '请在「工具与数据」中启用登记热键，再到 Excel 或 WPS 中选中单元格。'}
             </p>
           </div>
           <div className="pt-1">

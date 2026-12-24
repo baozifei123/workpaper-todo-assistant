@@ -165,11 +165,14 @@ def _launch(item: Item) -> None:
     if not exe:
         exe = _resolve_exe(item.source_app)
     try:
-        if exe:
+        # Office belongs to the user, never to the sidecar's Windows job.
+        if exe or os.environ.get("WPT_ENGINE_JOB"):
             subprocess.Popen(
-                [exe, item.file_path],
+                [exe or "explorer.exe", item.file_path],
                 cwd=os.path.dirname(item.file_path) or None,
-                close_fds=True)
+                close_fds=True,
+                creationflags=subprocess.CREATE_BREAKAWAY_FROM_JOB
+                if os.environ.get("WPT_ENGINE_JOB") else 0)
         else:
             os.startfile(item.file_path)  # noqa: S606 - user-requested open
     except Exception as exc:

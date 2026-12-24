@@ -23,7 +23,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from workpaper_todo import capture, config as cfg_mod, jump, models, practice, secure, store as store_mod, win32util
+from workpaper_todo import __version__, capture, config as cfg_mod, jump, models, practice, secure, store as store_mod, win32util
 
 
 class ComStaWorker:
@@ -131,6 +131,7 @@ class ArchiveProjectRequest(BaseModel):
 
 class RelinkRequest(BaseModel):
     file_path: str
+    confirmed: bool = False
 
 
 class DataDirRequest(BaseModel):
@@ -148,10 +149,10 @@ def create_app(data_dir: Optional[str] = None) -> FastAPI:
     def _open_store() -> store_mod.Store:
         return store_mod.Store(db_path)
 
-    app = FastAPI(title="底稿未完成助手 Sidecar API", version="0.3.0")
+    app = FastAPI(title="底稿未完成助手 Sidecar API", version=__version__)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=["http://tauri.localhost", "https://tauri.localhost", "http://127.0.0.1:1422"],
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -180,7 +181,6 @@ def create_app(data_dir: Optional[str] = None) -> FastAPI:
                     "counts": counts,
                     "projects": projects,
                     "last_project": cfg.get("last_project", ""),
-                    "hotkey": cfg.get("hotkey", "Ctrl+Alt+D"),
                 }
             finally:
                 st.close()
@@ -198,7 +198,7 @@ def create_app(data_dir: Optional[str] = None) -> FastAPI:
             st = _open_store()
             try:
                 items = st.list_items(
-                    status_filter=status,
+                    status_filter=models.STATUS_TODO_FILTER if status == "未完成合计" else status,
                     project=project,
                     keyword=keyword,
                     aging_days=aging_days,
@@ -259,20 +259,15 @@ def create_app(data_dir: Optional[str] = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="事项不存在")
 
         try:
-            outcome = com_worker.run(lambda: jump.jump_to_item(item, allow_mismatch=payload.allow_mismatch))
-            return {
-                "ok": True,
-                "opened_fresh": outcome.opened_fresh,
-                "snapshot_matched": outcome.snapshot_matched,
-                "current_snapshot": outcome.current_snapshot,
-            }
+            com_worker.run(lambda: jump.jump_to_item(item, allow_mismatch=payload.allow_mismatch))
+            return {"ok": True}
         except jump.ContentMismatch as exc:
             return {
                 "ok": False,
                 "error_type": "content_mismatch",
                 "message": str(exc),
                 "expected": item.snapshot,
-                "actual": getattr(exc, "actual", ""),
+                "actual": exc.new,
             }
         except jump.FileMissing as exc:
             raise HTTPException(status_code=404, detail=f"底稿文件不存在或已移动：{exc}") from exc
@@ -366,7 +361,9 @@ def create_app(data_dir: Optional[str] = None) -> FastAPI:
             st = _open_store()
             try:
                 if payload.encrypt_dpapi:
-                    tmp_plain = payload.dest_path + ".tmp.sqlite"
+                    import tempfile
+                    fd, tmp_plain = tempfile.mkstemp(suffix=".sqlite", dir=resolved_dir)
+                    os.close(fd)
                     try:
                         st.backup(tmp_plain)
                         secure.encrypt_file(tmp_plain, payload.dest_path)
@@ -407,6 +404,8 @@ def create_app(data_dir: Optional[str] = None) -> FastAPI:
                     and item.file_volume == new_volume
                     and item.file_index == new_index
                 )
+                if not payload.confirmed:
+                    return {"identity_matched": identity_matched, "old_path": old_path}
                 if new_volume and new_index:
                     st.update_path(item_id, abs_path, new_volume, new_index)
                 else:
@@ -445,6 +444,8 @@ def create_app(data_dir: Optional[str] = None) -> FastAPI:
                     "message": f"目标目录已存在 data.db，已切换数据目录至 {target}（未覆盖原文件），重启应用后生效。",
                 }
 
+            if any(os.path.exists(os.path.join(target, name)) for name in ("config.json", "backups")):
+                raise HTTPException(status_code=409, detail="目标目录已有配置或备份，请选择空目录以免覆盖。")
             os.makedirs(target, exist_ok=True)
             with store_lock:
                 st = _open_store()

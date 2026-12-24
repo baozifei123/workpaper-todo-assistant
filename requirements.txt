@@ -1,5 +1,8 @@
 comtypes>=1.5.0
 openpyxl>=3.1
+fastapi>=0.115
+uvicorn>=0.32
+pydantic>=2
 
 # 测试 / 构建依赖（运行程序本身不需要）
 pytest>=8.0
