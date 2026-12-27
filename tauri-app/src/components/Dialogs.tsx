@@ -86,39 +86,62 @@ export const Dialogs: React.FC<DialogsProps> = ({
       {/* Content Mismatch Confirmation Modal */}
       {mismatchDialog && (
         <div
-          className="fixed inset-0 flex items-center justify-center p-4 z-50"
+          className="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-[2px]"
           style={{ backgroundColor: 'var(--backdrop)' }}
           onClick={onCloseMismatch}
         >
           <div
-            className="max-w-md w-full rounded-lg bg-surface border border-hairline p-5 space-y-3.5"
+            className="max-w-md w-full rounded-xl bg-surface border border-hairline overflow-hidden"
             style={{ boxShadow: 'var(--shadow-modal)' }}
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <AlertTriangle size={16} style={{ color: 'var(--status-warn-dot)' }} />
-                <h3 className="text-[14px] font-semibold text-ink">
+            <div className="px-5 py-3.5 border-b border-hairline flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--status-warn-bg)',
+                    borderColor: 'var(--status-warn-border)',
+                    color: 'var(--status-warn-dot)',
+                  }}
+                >
+                  <AlertTriangle size={16} />
+                </div>
+                <h3 className="text-[14px] font-semibold text-ink truncate">
                   单元格内容已变化，确认继续定位？
                 </h3>
               </div>
-              <button onClick={onCloseMismatch} className="aw-btn aw-btn-ghost w-7 h-7 px-0">
+              <button
+                onClick={onCloseMismatch}
+                className="aw-btn aw-btn-ghost w-7 h-7 px-0 shrink-0"
+                aria-label="关闭"
+              >
                 <X size={14} />
               </button>
             </div>
-            <p className="text-[12.5px] text-ink-secondary">{mismatchDialog.message}</p>
-            <div className="p-3 rounded-md bg-inset border border-hairline space-y-1.5 text-[12px]">
-              <div className="text-ink-muted">
-                登记时快照：<span className="text-ink">{mismatchDialog.expected || '（空）'}</span>
-              </div>
-              <div className="text-ink-muted">
-                当前单元格：
-                <span style={{ color: 'var(--status-warn-text)' }} className="font-medium">
-                  {mismatchDialog.actual || '（空）'}
-                </span>
+
+            <div className="p-5 space-y-3.5">
+              <p className="text-[12.5px] text-ink-secondary leading-relaxed">
+                {mismatchDialog.message}
+              </p>
+              <div className="p-3 rounded-lg bg-inset border border-hairline space-y-2 text-[12px]">
+                <div className="flex gap-2">
+                  <span className="text-ink-muted shrink-0">登记时快照：</span>
+                  <span className="text-ink break-words">{mismatchDialog.expected || '（空）'}</span>
+                </div>
+                <div className="border-t border-hairline pt-2 flex gap-2">
+                  <span className="text-ink-muted shrink-0">当前单元格：</span>
+                  <span
+                    style={{ color: 'var(--status-warn-text)' }}
+                    className="font-medium break-words"
+                  >
+                    {mismatchDialog.actual || '（空）'}
+                  </span>
+                </div>
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-1">
+
+            <div className="px-5 py-3 bg-inset border-t border-hairline flex justify-end gap-2">
               <button onClick={onCloseMismatch} className="aw-btn">
                 取消
               </button>
@@ -136,37 +159,56 @@ export const Dialogs: React.FC<DialogsProps> = ({
       {/* Missing File Relink Modal */}
       {missingFileDialog && (
         <div
-          className="fixed inset-0 flex items-center justify-center p-4 z-50"
+          className="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-[2px]"
           style={{ backgroundColor: 'var(--backdrop)' }}
           onClick={onCloseMissingFile}
         >
           <div
-            className="max-w-md w-full rounded-lg bg-surface border border-hairline p-5 space-y-3.5"
+            className="max-w-md w-full rounded-xl bg-surface border border-hairline overflow-hidden"
             style={{ boxShadow: 'var(--shadow-modal)' }}
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <AlertTriangle size={16} style={{ color: 'var(--status-danger-dot)' }} />
-                <h3 className="text-[14px] font-semibold text-ink">未找到原底稿文件</h3>
+            <div className="px-5 py-3.5 border-b border-hairline flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--status-danger-bg)',
+                    borderColor: 'var(--status-danger-border)',
+                    color: 'var(--status-danger-dot)',
+                  }}
+                >
+                  <AlertTriangle size={16} />
+                </div>
+                <h3 className="text-[14px] font-semibold text-ink truncate">未找到原底稿文件</h3>
               </div>
-              <button onClick={onCloseMissingFile} className="aw-btn aw-btn-ghost w-7 h-7 px-0">
+              <button
+                onClick={onCloseMissingFile}
+                className="aw-btn aw-btn-ghost w-7 h-7 px-0 shrink-0"
+                aria-label="关闭"
+              >
                 <X size={14} />
               </button>
             </div>
-            <p className="text-[12.5px] text-ink-secondary">{missingFileDialog.detail}</p>
-            <div className="p-3 rounded-md bg-inset border border-hairline space-y-1 text-[12px]">
-              <div className="font-medium text-ink">{missingFileDialog.fileName}</div>
-              {missingFileDialog.filePath && (
-                <div className="aw-mono text-[11.5px] text-ink-muted break-all">
-                  {missingFileDialog.filePath}
-                </div>
-              )}
+
+            <div className="p-5 space-y-3.5">
+              <p className="text-[12.5px] text-ink-secondary leading-relaxed">
+                {missingFileDialog.detail}
+              </p>
+              <div className="p-3 rounded-lg bg-inset border border-hairline space-y-1 text-[12px]">
+                <div className="font-medium text-ink">{missingFileDialog.fileName}</div>
+                {missingFileDialog.filePath && (
+                  <div className="aw-mono text-[11.5px] text-ink-muted break-all select-text">
+                    {missingFileDialog.filePath}
+                  </div>
+                )}
+              </div>
+              <p className="text-[12px] text-ink-muted leading-relaxed">
+                若底稿已移动或重命名，可重新选择新路径关联，系统将自动尝试定位原单元格。
+              </p>
             </div>
-            <p className="text-[12px] text-ink-muted leading-relaxed">
-              若底稿已移动或重命名，可重新选择新路径关联，系统将自动尝试定位原单元格。
-            </p>
-            <div className="flex justify-end gap-2 pt-1">
+
+            <div className="px-5 py-3 bg-inset border-t border-hairline flex justify-end gap-2">
               <button onClick={onCloseMissingFile} className="aw-btn">
                 取消
               </button>
@@ -185,109 +227,149 @@ export const Dialogs: React.FC<DialogsProps> = ({
       {/* Consolidated Tools & Data Directory Modal */}
       {toolsModalOpen && (
         <div
-          className="fixed inset-0 flex items-center justify-center p-4 z-50"
+          className="fixed inset-0 flex items-center justify-center p-4 z-50 backdrop-blur-[2px]"
           style={{ backgroundColor: 'var(--backdrop)' }}
           onClick={onCloseToolsModal}
         >
           <div
-            className="max-w-lg w-full max-h-full overflow-y-auto rounded-lg bg-surface border border-hairline p-5 space-y-4"
+            className="max-w-lg w-full max-h-[90vh] flex flex-col rounded-xl bg-surface border border-hairline overflow-hidden"
             style={{ boxShadow: 'var(--shadow-modal)' }}
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-[14px] font-semibold text-ink flex items-center gap-2">
-                <Settings size={15} className="text-accent-text" />
-                <span>工具与本地数据管理</span>
-              </h3>
-              <button onClick={onCloseToolsModal} className="aw-btn aw-btn-ghost w-7 h-7 px-0">
+            {/* Modal Header */}
+            <div className="px-5 py-3.5 border-b border-hairline flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-accent-soft border border-accent-border flex items-center justify-center text-accent-text shrink-0">
+                  <Settings size={15} />
+                </div>
+                <div>
+                  <h3 className="text-[14px] font-semibold text-ink leading-tight">
+                    工具与本地数据管理
+                  </h3>
+                  <p className="text-[11px] text-ink-muted mt-0.5">
+                    全局热键、练习底稿、离线加密备份与数据目录迁移
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={onCloseToolsModal}
+                className="aw-btn aw-btn-ghost w-7 h-7 px-0 shrink-0"
+                aria-label="关闭"
+              >
                 <X size={15} />
               </button>
             </div>
 
-            <HotkeySettings current={hotkey} onChange={onHotkey} />
+            {/* Modal Body */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              <HotkeySettings current={hotkey} onChange={onHotkey} />
 
-            {/* Quick Maintenance Actions */}
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                onClick={onGeneratePractice}
-                disabled={practiceBusy}
-                className="p-2.5 rounded-md border border-hairline bg-inset hover:bg-subtle text-left cursor-pointer transition disabled:opacity-50"
-              >
-                <FileSpreadsheet size={15} className="text-accent-text mb-1.5" />
-                <div className="text-[12.5px] font-medium text-ink">
-                  {practiceBusy ? '正在生成…' : '生成练习底稿'}
+              {/* Quick Maintenance Actions */}
+              <div className="space-y-2">
+                <div className="text-[11.5px] font-semibold text-ink-muted">快捷维护与备份</div>
+                <div className="grid grid-cols-3 gap-2.5">
+                  <button
+                    onClick={onGeneratePractice}
+                    disabled={practiceBusy}
+                    className="p-3 rounded-lg border border-hairline bg-inset hover:bg-subtle hover:border-strong text-left cursor-pointer transition disabled:opacity-50"
+                  >
+                    <div className="w-7 h-7 rounded-md bg-accent-soft text-accent-text flex items-center justify-center mb-2">
+                      <FileSpreadsheet size={14} />
+                    </div>
+                    <div className="text-[12.5px] font-medium text-ink leading-snug">
+                      {practiceBusy ? '正在生成…' : '生成练习底稿'}
+                    </div>
+                    <div className="text-[11px] text-ink-muted mt-0.5">快速演练热键定位</div>
+                  </button>
+
+                  <button
+                    onClick={() => onBackup(true)}
+                    className="p-3 rounded-lg border border-hairline bg-inset hover:bg-subtle hover:border-strong text-left cursor-pointer transition"
+                  >
+                    <div
+                      className="w-7 h-7 rounded-md flex items-center justify-center mb-2"
+                      style={{
+                        backgroundColor: 'var(--status-ok-bg)',
+                        color: 'var(--status-ok-text)',
+                      }}
+                    >
+                      <Shield size={14} />
+                    </div>
+                    <div className="text-[12.5px] font-medium text-ink leading-snug">DPAPI 加密备份</div>
+                    <div className="text-[11px] text-ink-muted mt-0.5">本机凭据加密导出</div>
+                  </button>
+
+                  <button
+                    onClick={() => onBackup(false)}
+                    className="p-3 rounded-lg border border-hairline bg-inset hover:bg-subtle hover:border-strong text-left cursor-pointer transition"
+                  >
+                    <div className="w-7 h-7 rounded-md bg-subtle text-ink-secondary flex items-center justify-center mb-2">
+                      <Database size={14} />
+                    </div>
+                    <div className="text-[12.5px] font-medium text-ink leading-snug">SQLite 原库备份</div>
+                    <div className="text-[11px] text-ink-muted mt-0.5">导出通用 .sqlite</div>
+                  </button>
                 </div>
-                <div className="text-[11px] text-ink-muted mt-0.5">快速演练热键定位</div>
-              </button>
-
-              <button
-                onClick={() => onBackup(true)}
-                className="p-2.5 rounded-md border border-hairline bg-inset hover:bg-subtle text-left cursor-pointer transition"
-              >
-                <Shield size={15} style={{ color: 'var(--status-ok-text)' }} className="mb-1.5" />
-                <div className="text-[12.5px] font-medium text-ink">DPAPI 加密备份</div>
-                <div className="text-[11px] text-ink-muted mt-0.5">本机凭据加密导出</div>
-              </button>
-
-              <button
-                onClick={() => onBackup(false)}
-                className="p-2.5 rounded-md border border-hairline bg-inset hover:bg-subtle text-left cursor-pointer transition"
-              >
-                <Database size={15} className="text-ink-muted mb-1.5" />
-                <div className="text-[12.5px] font-medium text-ink">SQLite 原库备份</div>
-                <div className="text-[11px] text-ink-muted mt-0.5">导出通用 .sqlite</div>
-              </button>
-            </div>
-
-            {/* Data Directory Info */}
-            <div className="p-3.5 rounded-md bg-inset border border-hairline space-y-2 text-[12px]">
-              <div>
-                <span className="text-ink-muted text-[11.5px]">当前数据目录</span>
-                <div className="aw-mono text-accent-text break-all mt-0.5">{dataDir || '—'}</div>
               </div>
-              {defaultDataDir && defaultDataDir !== dataDir && (
-                <div>
-                  <span className="text-ink-muted text-[11.5px]">系统默认目录</span>
-                  <div className="aw-mono text-ink-secondary break-all mt-0.5">{defaultDataDir}</div>
+
+              {/* Data Directory Info */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11.5px] font-semibold text-ink-muted">本地数据存储</span>
+                  <span className="text-[11px] text-ink-muted aw-tabular">
+                    <code className="aw-mono text-ink-secondary">data.db</code> {(dbSizeBytes / 1024).toFixed(1)} KB
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-lg bg-inset border border-hairline space-y-2 text-[12px]">
+                  <div>
+                    <span className="text-ink-muted text-[11px]">当前数据目录</span>
+                    <div className="aw-mono text-[11.5px] text-accent-text break-all mt-0.5 select-text">
+                      {dataDir || '—'}
+                    </div>
+                  </div>
+                  {defaultDataDir && defaultDataDir !== dataDir && (
+                    <div className="pt-1.5 border-t border-hairline">
+                      <span className="text-ink-muted text-[11px]">系统默认目录</span>
+                      <div className="aw-mono text-[11.5px] text-ink-secondary break-all mt-0.5 select-text">
+                        {defaultDataDir}
+                      </div>
+                    </div>
+                  )}
+                  <div className="text-ink-muted pt-1.5 border-t border-hairline text-[11px] leading-relaxed">
+                    纯本地存储，不上传任何底稿内容。迁移时复制 <code className="aw-mono">data.db</code>、<code className="aw-mono">config.json</code> 与备份并保留原目录；若目标已有库则直接切换不覆盖。
+                  </div>
+                </div>
+              </div>
+
+              {dataDirResult && (
+                <div
+                  className="p-3 rounded-lg border text-[12px] space-y-2"
+                  style={
+                    dataDirResult.error
+                      ? {
+                          backgroundColor: 'var(--status-danger-bg)',
+                          borderColor: 'var(--status-danger-border)',
+                          color: 'var(--status-danger-text)',
+                        }
+                      : {
+                          backgroundColor: 'var(--status-ok-bg)',
+                          borderColor: 'var(--status-ok-border)',
+                          color: 'var(--status-ok-text)',
+                        }
+                  }
+                >
+                  <div>{dataDirResult.message}</div>
+                  {dataDirResult.restartRequired && (
+                    <button onClick={onQuitApp} className="aw-btn aw-btn-primary h-7 text-[12px]">
+                      立即退出以便重启
+                    </button>
+                  )}
                 </div>
               )}
-              <div className="text-ink-muted pt-1 aw-tabular text-[11.5px]">
-                本地库 <code className="aw-mono text-ink-secondary">data.db</code> 大小：
-                {(dbSizeBytes / 1024).toFixed(1)} KB（纯本地存储，不上传任何底稿内容）
-              </div>
             </div>
 
-            <p className="text-[11.5px] text-ink-muted leading-relaxed">
-              迁移会将当前 <code className="aw-mono">data.db</code>、<code className="aw-mono">config.json</code> 和备份复制到目标目录，并保留原目录作为备份。若目标目录已有数据库，将直接切换而不会覆盖。
-            </p>
-
-            {dataDirResult && (
-              <div
-                className="p-3 rounded-md border text-[12px] space-y-2"
-                style={
-                  dataDirResult.error
-                    ? {
-                        backgroundColor: 'var(--status-danger-bg)',
-                        borderColor: 'var(--status-danger-border)',
-                        color: 'var(--status-danger-text)',
-                      }
-                    : {
-                        backgroundColor: 'var(--status-ok-bg)',
-                        borderColor: 'var(--status-ok-border)',
-                        color: 'var(--status-ok-text)',
-                      }
-                }
-              >
-                <div>{dataDirResult.message}</div>
-                {dataDirResult.restartRequired && (
-                  <button onClick={onQuitApp} className="aw-btn aw-btn-primary h-7 text-[12px]">
-                    立即退出以便重启
-                  </button>
-                )}
-              </div>
-            )}
-
-            <div className="flex items-center justify-between pt-1">
+            {/* Modal Footer */}
+            <div className="px-5 py-3 bg-inset border-t border-hairline flex items-center justify-between gap-2 shrink-0">
               <button onClick={onOpenDataDir} className="aw-btn">
                 <FolderOpen size={13.5} />
                 <span>打开当前目录</span>

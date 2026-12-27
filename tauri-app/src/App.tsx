@@ -29,7 +29,7 @@ export const App: React.FC = () => {
     }
   });
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
-  const [drawerWidth, setDrawerWidth] = useState<number>(356);
+  const [drawerWidth, setDrawerWidth] = useState<number>(348);
 
   const [apiBase, setApiBase] = useState<string>('');
   const [bootError, setBootError] = useState<string | null>(null);
@@ -608,17 +608,40 @@ export const App: React.FC = () => {
         />
 
         {!hotkey.registered && (
-          <div role="alert" className="flex items-center gap-2 px-4 py-2 text-[12px] bg-inset" style={{ color: 'var(--status-warn-text)' }}>
-            <AlertTriangle size={14} />登记热键未启用。{hotkey.error}
-            <button className="aw-btn h-7 ml-auto" onClick={() => setToolsModalOpen(true)}>设置热键</button>
+          <div
+            role="alert"
+            className="flex items-center gap-2 px-4 py-2 text-[12px] border-b shrink-0"
+            style={{
+              backgroundColor: 'var(--status-warn-bg)',
+              borderColor: 'var(--status-warn-border)',
+              color: 'var(--status-warn-text)',
+            }}
+          >
+            <AlertTriangle size={14} className="shrink-0" />
+            <span className="truncate">登记热键未启用。{hotkey.error}</span>
+            <button className="aw-btn h-7 ml-auto shrink-0" onClick={() => setToolsModalOpen(true)}>
+              设置热键
+            </button>
           </div>
         )}
         {failed.length > 0 && (
-          <div className="max-h-28 overflow-auto shrink-0" role="alert">
+          <div className="max-h-28 overflow-auto shrink-0 border-b" style={{ borderColor: 'var(--status-danger-border)' }} role="alert">
             {failed.map(([id, entry]) => (
-              <div key={id} className="flex gap-2 px-4 py-2 text-[12px] items-center bg-inset" style={{ color: 'var(--status-danger-text)' }}>
-                <span title={entry.error}>事项 #{id} 保存失败，修改仍保留在当前窗口。</span>
-                <button className="aw-btn h-7 ml-auto" onClick={() => void saves.flush(Number(id))}>重试保存</button>
+              <div
+                key={id}
+                className="flex gap-2 px-4 py-2 text-[12px] items-center"
+                style={{
+                  backgroundColor: 'var(--status-danger-bg)',
+                  color: 'var(--status-danger-text)',
+                }}
+              >
+                <AlertTriangle size={14} className="shrink-0" />
+                <span title={entry.error} className="truncate">
+                  事项 #{id} 保存失败，修改仍保留在当前窗口。
+                </span>
+                <button className="aw-btn h-7 ml-auto shrink-0" onClick={() => void saves.flush(Number(id))}>
+                  重试保存
+                </button>
               </div>
             ))}
           </div>
@@ -626,12 +649,12 @@ export const App: React.FC = () => {
 
         {/* Contextual Batch Action Bar (appears only when rows checked) */}
         {checkedIds.size > 0 && (
-          <div className="h-10 shrink-0 px-3.5 border-b border-accent-border bg-accent-soft flex items-center gap-2 text-[12px]">
-            <span className="font-semibold text-accent-text aw-tabular">
+          <div className="h-10 shrink-0 px-3.5 border-b border-accent-border bg-accent-soft flex items-center gap-2 text-[12px] overflow-x-auto">
+            <span className="font-semibold text-accent-text aw-tabular shrink-0">
               已选 {checkedIds.size} 条
             </span>
-            <span className="text-ink-faint">|</span>
-            <div className="flex items-center gap-1.5">
+            <span className="w-px h-3.5 bg-accent-border shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-1.5 shrink-0">
               {STATUSES.map(st => (
                 <button
                   key={st}
@@ -644,7 +667,7 @@ export const App: React.FC = () => {
             </div>
             <button
               onClick={() => setCheckedIds(new Set())}
-              className="aw-btn aw-btn-ghost ml-auto h-7 px-2 text-[12px]"
+              className="aw-btn aw-btn-ghost ml-auto h-7 px-2 text-[12px] shrink-0"
             >
               取消选择
             </button>
@@ -690,21 +713,33 @@ export const App: React.FC = () => {
           )}
         </div>
 
-        {/* Slim Desktop Status Bar */}
-        <footer className="h-7 shrink-0 px-3.5 border-t border-hairline bg-sidebar flex items-center justify-between text-[11px] text-ink-muted select-none">
-          <div className="flex items-center gap-3 aw-tabular">
-            <span>
+        {/* Slim Desktop Status Bar — h-9 aligns seamlessly with Sidebar utility footer */}
+        <footer className="h-9 shrink-0 px-3.5 border-t border-hairline bg-sidebar flex items-center justify-between gap-4 text-[11.5px] text-ink-muted select-none">
+          <div className="flex items-center gap-3 min-w-0 aw-tabular">
+            <span className="truncate">
               视图：<strong className="font-medium text-ink-secondary">{activeScopeLabel}</strong>
             </span>
             {projectFilter && (
-              <span>
-                项目：<strong className="font-medium text-ink-secondary">{projectFilter}</strong>
-              </span>
+              <>
+                <span className="w-px h-3 bg-hairline shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  项目：<strong className="font-medium text-ink-secondary">{projectFilter}</strong>
+                </span>
+              </>
             )}
-            <span>当前显示 {items.length} 条</span>
+            <span className="w-px h-3 bg-hairline shrink-0" aria-hidden="true" />
+            <span className="shrink-0">共 {items.length} 条</span>
           </div>
-          <div className="flex items-center gap-3">
-            <span>↑↓ 切换行 · Esc 关闭详情</span>
+          <div className="flex items-center gap-2 shrink-0 text-[11px] text-ink-faint">
+            <span className="inline-flex items-center gap-1">
+              <kbd className="aw-kbd">↑</kbd>
+              <kbd className="aw-kbd">↓</kbd>
+              <span>切换行</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="aw-kbd">Esc</kbd>
+              <span>关闭详情</span>
+            </span>
           </div>
         </footer>
       </div>
@@ -737,15 +772,17 @@ export const App: React.FC = () => {
       {/* 5-second Post-Capture Undo Bar */}
       {undoBar && (
         <div
-          className="fixed bottom-10 left-1/2 -translate-x-1/2 px-3.5 py-2 rounded-lg bg-surface border border-hairline text-ink z-50 flex items-center gap-3 text-[12.5px]"
+          className="fixed bottom-12 left-1/2 -translate-x-1/2 px-3.5 py-2 rounded-xl bg-surface border border-hairline text-ink z-50 flex items-center gap-3 text-[12.5px]"
           style={{ boxShadow: 'var(--shadow-modal)' }}
         >
           <CheckCircle2 size={15} style={{ color: 'var(--status-ok-dot)' }} className="shrink-0" />
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <span className="font-medium">已登记事项 #{undoBar.itemId}</span>
             <span className="text-ink-secondary">{undoBar.fileName}</span>
             {undoBar.locationText && (
-              <span className="aw-mono text-accent-text text-[12px]">{undoBar.locationText}</span>
+              <span className="aw-mono text-accent-text bg-accent-soft px-1.5 py-0.5 rounded text-[11.5px]">
+                {undoBar.locationText}
+              </span>
             )}
             <span className="text-ink-muted aw-tabular text-[11.5px]">({undoBar.secondsLeft}s)</span>
           </div>
@@ -760,6 +797,7 @@ export const App: React.FC = () => {
             onClick={() => setUndoBar(null)}
             className="aw-btn aw-btn-ghost w-6 h-6 px-0"
             title="关闭提示"
+            aria-label="关闭提示"
           >
             <X size={13} />
           </button>
@@ -769,7 +807,9 @@ export const App: React.FC = () => {
       {/* Toast */}
       {toast && (
         <div
-          className="fixed bottom-10 right-4 max-w-md px-3.5 py-2 rounded-lg bg-surface border border-accent-border text-ink text-[12.5px] z-50"
+          className={`fixed right-4 max-w-md px-3.5 py-2 rounded-lg bg-surface border border-accent-border text-ink text-[12.5px] z-50 ${
+            undoBar ? 'bottom-24' : 'bottom-12'
+          }`}
           style={{ boxShadow: 'var(--shadow-popover)' }}
         >
           {toast}

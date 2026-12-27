@@ -1,47 +1,48 @@
 /* ==========================================================================
-   Audit Workbench Shared Design System — Track A (Precision Business Gray)
-   Wave 0 Reference Token Sheet (Tailwind CSS v4 + Native Desktop Controls)
-   Light-Default (#F6F7F9 / #FFFFFF / #1B365D) + Optional Dark (#111317)
+   Audit Workbench Design System — Precision Audit Ledger
+   Refined Dual-Theme Token Sheet (Tailwind CSS v4 + Native Desktop Controls)
+   Light-Default (#F4F5F7 / #FFFFFF / #1B365D) + Dark (#0F1217 / #161A22)
    ========================================================================== */
 
 :root,
 [data-theme="light"] {
   color-scheme: light;
 
-  /* Surface Ramp */
-  --bg-canvas: #f6f7f9;
-  --bg-sidebar: #eff1f5;
+  /* Surface Ramp — Warm-Neutral Architectural Paper */
+  --bg-canvas: #f4f5f7;
+  --bg-sidebar: #eceff4;
   --bg-surface: #ffffff;
-  --bg-subtle: #f2f4f7;
-  --bg-hover: #eaecf0;
-  --bg-active: #e2e8f2;
-  --bg-inset: #f8f9fb;
+  --bg-subtle: #f2f4f8;
+  --bg-hover: #e7ebf2;
+  --bg-active: #e0e8f4;
+  --bg-inset: #f7f8fb;
   --bg-darkroom: #141920;
 
   /* Borders & Hairlines */
-  --border-hairline: #e4e7ec;
-  --border-strong: #d0d5dd;
-  --border-subtle: #edf0f4;
+  --border-hairline: #e2e6ee;
+  --border-strong: #cbd2de;
+  --border-subtle: #edf0f5;
 
   /* Text Hierarchy */
   --text-primary: #101828;
   --text-secondary: #344054;
-  --text-muted: #667085;
-  --text-faint: #98a2b3;
+  --text-muted: #5d687b;
+  --text-faint: #8490a3;
 
   /* Single Brand Primary — Zhonghui Deep Navy */
   --accent: #1b365d;
-  --accent-hover: #142947;
+  --accent-hover: #142a4a;
   --accent-active: #0f2038;
-  --accent-soft: #ebf0f7;
-  --accent-soft-hover: #dce5f2;
-  --accent-border: #c3d2e6;
+  --accent-soft: #ebf1f8;
+  --accent-soft-hover: #dce6f4;
+  --accent-border: #bfd0e6;
   --accent-fg: #ffffff;
   --accent-text: #1b365d;
-  --accent-ring: rgba(27, 54, 93, 0.24);
+  --accent-ring: rgba(27, 54, 93, 0.22);
 
   /* Semantic Status (Restrained, High-Contrast) */
   --status-danger-bg: #fef3f2;
+  --status-danger-bg-hover: #fee4e2;
   --status-danger-text: #b42318;
   --status-danger-border: #fecdca;
   --status-danger-dot: #d92d20;
@@ -61,12 +62,14 @@
   --status-ok-border: #abefc6;
   --status-ok-dot: #16a34a;
 
-  /* Shadows & Scrollbar */
-  --shadow-popover: 0 8px 24px -4px rgba(16, 24, 40, 0.10), 0 2px 6px -2px rgba(16, 24, 40, 0.05);
-  --shadow-modal: 0 20px 44px -8px rgba(16, 24, 40, 0.18), 0 4px 12px -4px rgba(16, 24, 40, 0.08);
-  --backdrop: rgba(16, 24, 40, 0.36);
-  --scrollbar-thumb: rgba(102, 112, 133, 0.28);
-  --scrollbar-thumb-hover: rgba(102, 112, 133, 0.48);
+  /* Elevation & Micro-Depth */
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-btn-primary: 0 1px 2px rgba(16, 24, 40, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --shadow-popover: 0 10px 28px -6px rgba(16, 24, 40, 0.12), 0 3px 8px -2px rgba(16, 24, 40, 0.06);
+  --shadow-modal: 0 24px 48px -12px rgba(16, 24, 40, 0.22), 0 6px 16px -4px rgba(16, 24, 40, 0.09);
+  --backdrop: rgba(15, 23, 42, 0.34);
+  --scrollbar-thumb: rgba(93, 104, 123, 0.26);
+  --scrollbar-thumb-hover: rgba(93, 104, 123, 0.46);
 
   /* Typography */
   --font-sans: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, sans-serif;
@@ -76,65 +79,68 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Surface Ramp — Calm Deep Charcoal (never harsh #020617) */
-  --bg-canvas: #111317;
-  --bg-sidebar: #0d0f13;
-  --bg-surface: #171a21;
-  --bg-subtle: #1e222b;
-  --bg-hover: #252a35;
-  --bg-active: #1f2b3d;
-  --bg-inset: #13161c;
-  --bg-darkroom: #0b0e13;
+  /* Surface Ramp — Calibrated Obsidian Slate */
+  --bg-canvas: #0f1217;
+  --bg-sidebar: #11151c;
+  --bg-surface: #171b24;
+  --bg-subtle: #1e2430;
+  --bg-hover: #252c3b;
+  --bg-active: #1f304a;
+  --bg-inset: #12161e;
+  --bg-darkroom: #0a0d12;
 
   /* Borders & Hairlines */
-  --border-hairline: #262c36;
-  --border-strong: #353d4b;
-  --border-subtle: #1e232c;
+  --border-hairline: #262d3b;
+  --border-strong: #374154;
+  --border-subtle: #1d232f;
 
-  /* Text Hierarchy */
-  --text-primary: #f2f4f7;
-  --text-secondary: #cfd5df;
-  --text-muted: #8b95a7;
-  --text-faint: #636d80;
+  /* Text Hierarchy (WCAG-calibrated for dark surfaces) */
+  --text-primary: #f1f4f9;
+  --text-secondary: #ccd4e2;
+  --text-muted: #939fb5;
+  --text-faint: #758199;
 
-  /* Single Brand Primary — Accessible Slate-Blue on Charcoal */
-  --accent: #3b6fb6;
-  --accent-hover: #4b82cc;
+  /* Single Brand Primary — Accessible Slate-Blue on Obsidian */
+  --accent: #3d74bf;
+  --accent-hover: #4e86d1;
   --accent-active: #2e5d9d;
-  --accent-soft: rgba(59, 111, 182, 0.18);
-  --accent-soft-hover: rgba(59, 111, 182, 0.26);
-  --accent-border: rgba(96, 150, 224, 0.36);
+  --accent-soft: rgba(61, 116, 191, 0.18);
+  --accent-soft-hover: rgba(61, 116, 191, 0.28);
+  --accent-border: rgba(112, 166, 238, 0.36);
   --accent-fg: #ffffff;
-  --accent-text: #7cb3f5;
-  --accent-ring: rgba(96, 150, 224, 0.36);
+  --accent-text: #8cc0ff;
+  --accent-ring: rgba(112, 166, 238, 0.36);
 
   /* Semantic Status (Dark-Calibrated) */
-  --status-danger-bg: rgba(248, 113, 113, 0.13);
+  --status-danger-bg: rgba(248, 113, 113, 0.14);
+  --status-danger-bg-hover: rgba(248, 113, 113, 0.22);
   --status-danger-text: #fca5a5;
-  --status-danger-border: rgba(248, 113, 113, 0.30);
+  --status-danger-border: rgba(248, 113, 113, 0.32);
   --status-danger-dot: #f87171;
 
-  --status-warn-bg: rgba(251, 191, 36, 0.13);
+  --status-warn-bg: rgba(251, 191, 36, 0.14);
   --status-warn-text: #fcd34d;
-  --status-warn-border: rgba(251, 191, 36, 0.30);
+  --status-warn-border: rgba(251, 191, 36, 0.32);
   --status-warn-dot: #fbbf24;
 
-  --status-info-bg: rgba(96, 165, 250, 0.14);
+  --status-info-bg: rgba(96, 165, 250, 0.15);
   --status-info-text: #93c5fd;
-  --status-info-border: rgba(96, 165, 250, 0.30);
+  --status-info-border: rgba(96, 165, 250, 0.32);
   --status-info-dot: #60a5fa;
 
-  --status-ok-bg: rgba(74, 222, 128, 0.13);
+  --status-ok-bg: rgba(74, 222, 128, 0.14);
   --status-ok-text: #86efac;
-  --status-ok-border: rgba(74, 222, 128, 0.30);
+  --status-ok-border: rgba(74, 222, 128, 0.32);
   --status-ok-dot: #4ade80;
 
-  /* Shadows & Scrollbar */
-  --shadow-popover: 0 10px 28px -4px rgba(0, 0, 0, 0.48), 0 2px 8px -2px rgba(0, 0, 0, 0.32);
-  --shadow-modal: 0 24px 52px -8px rgba(0, 0, 0, 0.64), 0 4px 14px -4px rgba(0, 0, 0, 0.42);
-  --backdrop: rgba(0, 0, 0, 0.56);
-  --scrollbar-thumb: rgba(148, 163, 184, 0.24);
-  --scrollbar-thumb-hover: rgba(148, 163, 184, 0.42);
+  /* Elevation & Micro-Depth */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-btn-primary: 0 1px 2px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --shadow-popover: 0 12px 30px -6px rgba(0, 0, 0, 0.54), 0 3px 8px -2px rgba(0, 0, 0, 0.36);
+  --shadow-modal: 0 28px 56px -12px rgba(0, 0, 0, 0.68), 0 6px 16px -4px rgba(0, 0, 0, 0.44);
+  --backdrop: rgba(4, 7, 12, 0.62);
+  --scrollbar-thumb: rgba(148, 163, 184, 0.26);
+  --scrollbar-thumb-hover: rgba(148, 163, 184, 0.44);
 }
 
 /* Base Reset & Desktop Ergonomics */
@@ -200,101 +206,190 @@ input[type="checkbox"] {
   accent-color: var(--accent);
 }
 
-/* Reusable Precision Desktop Controls */
-.aw-input {
-  background-color: var(--bg-surface);
-  color: var(--text-primary);
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  font-size: 12.5px;
-  line-height: 1.4;
-  transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+/* Native <dialog> Backdrop Parity */
+dialog.aw-modal::backdrop {
+  background-color: var(--backdrop);
+  backdrop-filter: blur(2px);
 }
 
-.aw-input::placeholder {
-  color: var(--text-faint);
+/* Reusable Precision Desktop Controls (in @layer components so Tailwind utilities like px-0/h-7 override cleanly) */
+@layer components {
+  .aw-input {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    box-shadow: inset 0 1px 1px rgba(16, 24, 40, 0.03);
+    transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+  }
+
+  .aw-input::placeholder {
+    color: var(--text-faint);
+  }
+
+  .aw-input:hover:not(:disabled) {
+    border-color: var(--text-muted);
+  }
+
+  .aw-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-ring);
+  }
+
+  .aw-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: var(--shadow-xs);
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+  }
+
+  .aw-btn:hover:not(:disabled) {
+    background-color: var(--bg-subtle);
+    border-color: var(--text-faint);
+    color: var(--text-primary);
+  }
+
+  .aw-btn:active:not(:disabled) {
+    transform: translateY(0.5px);
+  }
+
+  .aw-btn:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  .aw-btn-primary {
+    border-color: var(--accent);
+    background-color: var(--accent);
+    color: var(--accent-fg);
+    box-shadow: var(--shadow-btn-primary);
+  }
+
+  .aw-btn-primary:hover:not(:disabled) {
+    border-color: var(--accent-hover);
+    background-color: var(--accent-hover);
+    color: var(--accent-fg);
+  }
+
+  .aw-btn-ghost {
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--text-muted);
+    box-shadow: none;
+  }
+
+  .aw-btn-ghost:hover:not(:disabled) {
+    background-color: var(--bg-hover);
+    border-color: transparent;
+    color: var(--text-primary);
+  }
+
+  .aw-btn-danger {
+    border-color: var(--status-danger-border);
+    background-color: var(--status-danger-bg);
+    color: var(--status-danger-text);
+    box-shadow: none;
+  }
+
+  .aw-btn-danger:hover:not(:disabled) {
+    background-color: var(--status-danger-bg-hover);
+    border-color: var(--status-danger-dot);
+    color: var(--status-danger-text);
+  }
+
+  .aw-kbd {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-inset);
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    line-height: 1.35;
+    box-shadow: 0 1px 0 var(--border-hairline);
+  }
 }
 
-.aw-input:hover:not(:disabled) {
-  border-color: var(--text-muted);
+/* Container-Responsive Ledger Table (Zero Clipping at 1080x720 + Drawer) */
+.aw-table-container {
+  container-type: inline-size;
+  container-name: ledger;
 }
 
-.aw-input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+.aw-col-owner-inline {
+  display: none;
 }
 
-.aw-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border-strong);
-  background-color: var(--bg-surface);
-  color: var(--text-secondary);
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+@container ledger (max-width: 650px) {
+  .aw-col-owner {
+    display: none;
+  }
+  .aw-col-owner-inline {
+    display: inline-flex;
+  }
+  .aw-col-coords {
+    width: 144px !important;
+    max-width: 144px !important;
+  }
+  .aw-col-status {
+    width: 82px !important;
+  }
+  .aw-col-action {
+    width: 72px !important;
+    padding-left: 6px !important;
+    padding-right: 10px !important;
+  }
 }
 
-.aw-btn:hover:not(:disabled) {
-  background-color: var(--bg-subtle);
-  color: var(--text-primary);
+@container ledger (max-width: 500px) {
+  .aw-col-coords {
+    width: 128px !important;
+    max-width: 128px !important;
+  }
 }
 
-.aw-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+/* Selected Row Left Indicator Rail */
+.aw-row-selected {
+  background-color: var(--bg-active);
 }
 
-.aw-btn-primary {
-  border-color: var(--accent);
+.aw-row-selected > td:first-child {
+  box-shadow: inset 3px 0 0 0 var(--accent);
+}
+
+/* Active Sidebar Item Left Indicator Pill (clean on rounded-md buttons) */
+.aw-nav-active {
+  position: relative;
+  background-color: var(--bg-active);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.aw-nav-active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 2.5px;
+  border-radius: 999px;
   background-color: var(--accent);
-  color: var(--accent-fg);
-}
-
-.aw-btn-primary:hover:not(:disabled) {
-  border-color: var(--accent-hover);
-  background-color: var(--accent-hover);
-  color: var(--accent-fg);
-}
-
-.aw-btn-ghost {
-  border-color: transparent;
-  background-color: transparent;
-  color: var(--text-muted);
-}
-
-.aw-btn-ghost:hover:not(:disabled) {
-  background-color: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.aw-btn-danger {
-  border-color: var(--status-danger-border);
-  background-color: var(--status-danger-bg);
-  color: var(--status-danger-text);
-}
-
-.aw-btn-danger:hover:not(:disabled) {
-  filter: brightness(0.96);
-}
-
-.aw-kbd {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 5px;
-  border-radius: 4px;
-  border: 1px solid var(--border-strong);
-  background-color: var(--bg-surface);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 1.35;
 }

@@ -17,14 +17,45 @@ export function Confirmation({ prompt }: { prompt: Prompt }) {
     return () => dialog.close();
   }, []);
   return (
-    <dialog ref={ref} aria-labelledby="prompt-title" onCancel={() => prompt.resolve(false)}
-      className="m-auto max-w-sm w-full space-y-3 p-5 rounded-lg bg-surface text-ink border border-hairline backdrop:bg-black/30">
-      <h2 id="prompt-title" className="font-semibold text-[14px]">{prompt.title}</h2>
-      <p className="text-[12.5px] text-ink-secondary whitespace-pre-wrap break-all leading-relaxed">{prompt.body}</p>
-      <div className="flex justify-end gap-2">
-        <button className="aw-btn" onClick={() => prompt.resolve(false)}>取消</button>
-        <button className={'aw-btn ' + (prompt.danger ? 'aw-btn-danger' : 'aw-btn-primary')}
-          onClick={() => prompt.resolve(true)}>{prompt.action}</button>
+    <dialog
+      ref={ref}
+      aria-labelledby="prompt-title"
+      onCancel={() => prompt.resolve(false)}
+      className="aw-modal m-auto max-w-sm w-full p-0 rounded-xl bg-surface text-ink border border-hairline overflow-hidden"
+      style={{ boxShadow: 'var(--shadow-modal)' }}
+    >
+      <div className="px-5 py-3.5 border-b border-hairline flex items-center gap-2.5">
+        {prompt.danger && (
+          <div
+            className="w-7 h-7 rounded-lg border flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: 'var(--status-danger-bg)',
+              borderColor: 'var(--status-danger-border)',
+              color: 'var(--status-danger-dot)',
+            }}
+          >
+            <AlertTriangle size={14} />
+          </div>
+        )}
+        <h2 id="prompt-title" className="font-semibold text-[14px] text-ink">
+          {prompt.title}
+        </h2>
+      </div>
+      <div className="p-5">
+        <p className="text-[12.5px] text-ink-secondary whitespace-pre-wrap break-all leading-relaxed">
+          {prompt.body}
+        </p>
+      </div>
+      <div className="px-5 py-3 bg-inset border-t border-hairline flex justify-end gap-2">
+        <button className="aw-btn" onClick={() => prompt.resolve(false)}>
+          取消
+        </button>
+        <button
+          className={'aw-btn ' + (prompt.danger ? 'aw-btn-danger' : 'aw-btn-primary')}
+          onClick={() => prompt.resolve(true)}
+        >
+          {prompt.action}
+        </button>
       </div>
     </dialog>
   );
@@ -50,20 +81,49 @@ export function Recovery({ detail, retry }: { detail: string; retry: () => void 
   }
   return (
     <div className="h-full grid place-items-center p-8 bg-canvas text-ink overflow-auto">
-      <section className="max-w-lg w-full min-w-0 rounded-lg border border-hairline p-6 space-y-4 bg-surface">
-        <h1 className="flex items-center gap-2 text-[15px] font-semibold">
-          <AlertTriangle size={18} style={{ color: 'var(--status-danger-dot)' }} />暂时无法打开清单
-        </h1>
-        <p role="alert" className="text-[13px] leading-relaxed text-ink-secondary">{explain(detail)}</p>
-        <div className="flex gap-2 items-center flex-wrap">
-          <button className="aw-btn aw-btn-primary" onClick={retry}><RotateCcw size={13} />重新启动引擎</button>
-          <button className="aw-btn" onClick={copy}><Copy size={13} />复制技术详情</button>
-          <span className="text-[12px]" role="status">{feedback}</span>
+      <section
+        className="max-w-lg w-full min-w-0 rounded-xl border border-hairline bg-surface overflow-hidden"
+        style={{ boxShadow: 'var(--shadow-popover)' }}
+      >
+        <div className="px-6 py-4 border-b border-hairline flex items-center gap-3">
+          <div
+            className="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: 'var(--status-danger-bg)',
+              borderColor: 'var(--status-danger-border)',
+              color: 'var(--status-danger-dot)',
+            }}
+          >
+            <AlertTriangle size={16} />
+          </div>
+          <h1 className="text-[15px] font-semibold text-ink">暂时无法打开清单</h1>
         </div>
-        <details className="text-[12px] text-ink-muted">
-          <summary className="cursor-pointer">技术详情</summary>
-          <pre className="mt-2 p-3 max-h-48 overflow-auto select-text bg-inset whitespace-pre-wrap break-all">{detail}</pre>
-        </details>
+        <div className="p-6 space-y-4">
+          <p role="alert" className="text-[13px] leading-relaxed text-ink-secondary">
+            {explain(detail)}
+          </p>
+          <div className="flex gap-2 items-center flex-wrap">
+            <button className="aw-btn aw-btn-primary" onClick={retry}>
+              <RotateCcw size={13} />
+              <span>重新启动引擎</span>
+            </button>
+            <button className="aw-btn" onClick={copy}>
+              <Copy size={13} />
+              <span>复制技术详情</span>
+            </button>
+            {feedback && (
+              <span className="text-[12px] text-ink-muted" role="status">
+                {feedback}
+              </span>
+            )}
+          </div>
+          <details className="text-[12px] text-ink-muted">
+            <summary className="cursor-pointer hover:text-ink-secondary">技术详情</summary>
+            <pre className="mt-2 p-3 rounded-lg border border-hairline max-h-48 overflow-auto select-text bg-inset aw-mono text-[11.5px] whitespace-pre-wrap break-all">
+              {detail}
+            </pre>
+          </details>
+        </div>
       </section>
     </div>
   );
