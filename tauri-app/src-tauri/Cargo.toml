@@ -1,6 +1,6 @@
 [package]
 name = "workpaper-todo-desktop"
-version = "0.4.1"
+version = "0.4.2"
 description = "底稿未完成助手（Tauri v2 现代桌面版）"
 authors = ["WorkpaperTodo"]
 edition = "2021"
